@@ -10,6 +10,7 @@ import '../chapters/chapter.dart';
 import '../story/chapter_director.dart';
 import 'main_menu_choice.dart';
 import 'menu_frame_painter.dart';
+import 'menu_layout.dart';
 
 /// A quiet pause between chapters, using the same type and brush mark as the
 /// title and pause menus.
@@ -122,96 +123,84 @@ class _ChapterCompleteScreenState extends State<ChapterCompleteScreen>
           const Positioned.fill(
             child: CustomPaint(painter: MenuFramePainter()),
           ),
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(vertical: unit * 3),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: math.min(size.width * .82, 430),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        'CHAPTER $number COMPLETE',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Cinzel',
-                          fontSize: (unit * 4.4).clamp(20, 36),
-                          fontWeight: FontWeight.w400,
-                          letterSpacing: (unit * .9).clamp(3, 8),
-                          color: Palette.brandInk,
-                          shadows: const [
-                            Shadow(color: Color(0x99000000), blurRadius: 12),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: unit * .5),
-                      Text(
-                        chapter.title,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Cormorant',
-                          fontStyle: FontStyle.italic,
-                          fontSize: (unit * 3.3).clamp(15, 22),
-                          color: Palette.brandInk.withValues(alpha: .82),
-                          shadows: const [
-                            Shadow(color: Color(0x99000000), blurRadius: 8),
-                          ],
-                        ),
-                      ),
-                      if (director.lastResult case final result?) ...[
-                        SizedBox(height: unit * 2),
-                        _Results(
-                          result: result,
-                          unit: unit,
-                          reveal: MediaQuery.disableAnimationsOf(context)
-                              ? const AlwaysStoppedAnimation(1.0)
-                              : _stars,
-                        ),
-                      ],
-                      if (!_autoStopped)
-                        Padding(
-                          padding: EdgeInsets.only(top: unit * 1.2),
-                          child: AnimatedBuilder(
-                            animation: _auto,
-                            builder: (context, _) => Text(
-                              'Next chapter in '
-                              '${(autoContinueSeconds * (1 - _auto.value)).ceil()}',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontFamily: 'Cormorant',
-                                fontStyle: FontStyle.italic,
-                                fontSize: (unit * 2.4).clamp(13, 18),
-                                color: Palette.brandInk.withValues(alpha: .62),
-                              ),
-                            ),
-                          ),
-                        ),
-                      SizedBox(height: (unit * 1.8).clamp(10, 20)),
-                      for (final (i, action) in actions.indexed)
-                        MainMenuChoice(
-                          label: action.$1,
-                          unit: unit,
-                          selected: i == _selection,
-                          centered: true,
-                          ornamental: true,
-                          minimumWidth: math.min(size.width * .52, 300),
-                          autofocus: i == 0,
-                          onHighlight: () {
-                            if (_selection != i) {
-                              setState(() => _selection = i);
-                            }
-                          },
-                          onTap: _leaving ? null : action.$2,
-                        ),
-                    ],
-                  ),
+          MenuColumn(
+            unit: unit,
+            size: size,
+            children: [
+              Text(
+                'CHAPTER $number COMPLETE',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Cinzel',
+                  fontSize: (unit * 4.4).clamp(20, 36),
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: (unit * .9).clamp(3, 8),
+                  color: Palette.brandInk,
+                  shadows: const [
+                    Shadow(color: Color(0x99000000), blurRadius: 12),
+                  ],
                 ),
               ),
-            ),
+              SizedBox(height: unit * .5),
+              Text(
+                chapter.title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Cormorant',
+                  fontStyle: FontStyle.italic,
+                  fontSize: (unit * 3.3).clamp(15, 22),
+                  color: Palette.brandInk.withValues(alpha: .82),
+                  shadows: const [
+                    Shadow(color: Color(0x99000000), blurRadius: 8),
+                  ],
+                ),
+              ),
+              if (director.lastResult case final result?) ...[
+                SizedBox(height: unit * 2),
+                _Results(
+                  result: result,
+                  unit: unit,
+                  reveal: MediaQuery.disableAnimationsOf(context)
+                      ? const AlwaysStoppedAnimation(1.0)
+                      : _stars,
+                ),
+              ],
+              if (!_autoStopped)
+                Padding(
+                  padding: EdgeInsets.only(top: unit * 1.2),
+                  child: AnimatedBuilder(
+                    animation: _auto,
+                    builder: (context, _) => Text(
+                      'Next chapter in '
+                      '${(autoContinueSeconds * (1 - _auto.value)).ceil()}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Cormorant',
+                        fontStyle: FontStyle.italic,
+                        fontSize: (unit * 2.4).clamp(13, 18),
+                        color: Palette.brandInk.withValues(alpha: .62),
+                      ),
+                    ),
+                  ),
+                ),
+              SizedBox(height: (unit * 1.8).clamp(10, 20)),
+              for (final (i, action) in actions.indexed)
+                MainMenuChoice(
+                  label: action.$1,
+                  unit: unit,
+                  selected: i == _selection,
+                  centered: true,
+                  ornamental: true,
+                  minimumWidth: math.min(size.width * .52, 300),
+                  autofocus: i == 0,
+                  onHighlight: () {
+                    if (_selection != i) {
+                      setState(() => _selection = i);
+                    }
+                  },
+                  onTap: _leaving ? null : action.$2,
+                ),
+            ],
           ),
           Positioned(
             left: 0,

@@ -4,11 +4,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../config/palette.dart';
 import '../game/umbra_game.dart';
 import 'main_menu_choice.dart';
 import 'controls_screen.dart';
 import 'menu_frame_painter.dart';
+import 'menu_layout.dart';
 import 'settings_panel.dart';
 import 'control_layout_editor.dart';
 
@@ -69,90 +69,31 @@ class _PauseScreenState extends State<PauseScreen> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(vertical: unit * 3),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: math.min(size.width * .82, 430),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        'UMBRA',
-                        semanticsLabel: 'Umbra',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Cinzel',
-                          fontSize: (unit * 7.2).clamp(34, 64),
-                          fontWeight: FontWeight.w400,
-                          letterSpacing: (unit * 1.8).clamp(7, 15),
-                          color: Palette.brandInk,
-                          shadows: const [
-                            Shadow(color: Color(0x66000000), blurRadius: 16),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: unit * .5),
-                      Text(
-                        'A child lost between dusk and dawn',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Cormorant',
-                          fontStyle: FontStyle.italic,
-                          fontSize: (unit * 3.3).clamp(15, 22),
-                          color: Palette.brandInk.withValues(alpha: .82),
-                          shadows: const [
-                            Shadow(color: Color(0x99000000), blurRadius: 8),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: (unit * 3.2).clamp(16, 28)),
-                      for (final (i, (label, onTap)) in actions.indexed)
-                        MainMenuChoice(
-                          label: label,
-                          unit: unit,
-                          selected: i == _selection,
-                          centered: true,
-                          ornamental: true,
-                          minimumWidth: math.min(size.width * .52, 300),
-                          autofocus: i == 0,
-                          onHighlight: () {
-                            if (_selection != i) {
-                              setState(() => _selection = i);
-                            }
-                          },
-                          onTap: onTap,
-                        ),
-                    ],
-                  ),
+          MenuColumn(
+            unit: unit,
+            size: size,
+            children: [
+              MenuHeading(unit: unit),
+              SizedBox(height: (unit * 3.2).clamp(16, 28)),
+              for (final (i, (label, onTap)) in actions.indexed)
+                MainMenuChoice(
+                  label: label,
+                  unit: unit,
+                  selected: i == _selection,
+                  centered: true,
+                  ornamental: true,
+                  minimumWidth: math.min(size.width * .52, 300),
+                  autofocus: i == 0,
+                  onHighlight: () {
+                    if (_selection != i) {
+                      setState(() => _selection = i);
+                    }
+                  },
+                  onTap: onTap,
                 ),
-              ),
-            ),
+            ],
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: size.height * .075,
-            child: IgnorePointer(
-              child: Text(
-                'UMBRA · PAUSED',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Cinzel',
-                  fontSize: (unit * 1.4).clamp(8, 11),
-                  letterSpacing: 1,
-                  color: Palette.brandInk.withValues(alpha: .92),
-                  shadows: const [
-                    Shadow(color: Color(0xCC000000), blurRadius: 6),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          MenuFooter(label: 'UMBRA · PAUSED', unit: unit, size: size),
         ],
       ),
     );

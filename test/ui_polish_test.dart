@@ -156,9 +156,11 @@ void main() {
               final bytes = await image.toByteData(
                 format: ui.ImageByteFormat.png,
               );
-              await File(
-                'screenshots/polished-${chapter ? "chapters" : "settings"}.png',
-              ).writeAsBytes(bytes!.buffer.asUint8List());
+              // Generated output: under build/, not in the repository.
+              final file = File(
+                'build/screenshots/polished-${chapter ? "chapters" : "settings"}.png',
+              )..parent.createSync(recursive: true);
+              await file.writeAsBytes(bytes!.buffer.asUint8List());
               image.dispose();
             });
           }
