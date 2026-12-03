@@ -187,7 +187,10 @@ void main() {
     expect(climbedTrunk, isTrue);
     expect(glimpsed, isTrue, reason: 'the vampire was seen far off');
     expect(forest.taker.landed, isTrue);
-    // The story moves on to the cage.
+    // The chapter ends on its completion choice; choosing to go on moves
+    // the story to the cage.
+    await until(tester, game, () => game.director!.awaitingChoice);
+    game.director!.nextChapter();
     await until(tester, game, () => game.stage is CageChapter, frames: 900);
     expect(game.stage, isA<CageChapter>());
   });

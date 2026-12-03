@@ -88,6 +88,7 @@ class HillGround extends BodyComponent {
     }
     return path;
   }
+
   late final List<_Root> _roots = bare ? const [] : _buildRoots();
   late final List<_Root> _lipBlades = bare ? const [] : _buildLipBlades();
 
@@ -395,17 +396,50 @@ class HillGround extends BodyComponent {
     canvas.drawPath(_details, paint);
     canvas.drawPath(_rim, _rimPaint);
 
-    // Roots hanging into a pit, stirring slowly, and grass drooping over
-    // the lips: tapered shapes, all in one path, so a pit costs one draw.
-    // Built fresh each frame: the web renderer records drawn paths by
-    // reference, so a path must not be changed once it has been drawn.
-    bool seen(double x) =>
-        visible == null || (x > visible.left - 1.5 && x < visible.right + 1.5);
-    final hanging = Path();
-    var any = false;
+    // Roots hanging into a pit and grass drooping over the lips, then the
+    // grass along the top: each one path, so each costs one draw.
+    final double viewLeft = visible?.left ?? -1e9;
+    final double viewRight = visible?.right ?? 1e9;
+    if (_roots.isNotEmpty || _lipBlades.isNotEmpty) {
+      canvas.drawPath(
+        _hangingCache.get(wind.time, viewLeft, viewRight, _buildHanging),
+        paint,
+      );
+    }
+
+    if (bare) return;
+    final double left = math.max(segment.left, viewLeft - 0.6);
+    final double right = math.min(segment.right, viewRight + 0.6);
+    if (left >= right) return;
+    canvas.drawPath(
+      _grassCache.get(
+        wind.time,
+        left,
+        right,
+        (path, l, r) => GrassPainter.addBlades(
+          path,
+          left: math.max(segment.left, l),
+          right: math.min(segment.right, r),
+          surface: (x) =>
+              x < segment.left || x > segment.right ? null : drawnHeightAt(x),
+          style: GrassStyle.back,
+          wind: wind,
+        ),
+      ),
+      paint,
+    );
+  }
+
+  /// Rebuilt at most 24 times a second (see [TimedPathCache]).
+  final TimedPathCache _hangingCache = TimedPathCache(margin: 1.5);
+  final TimedPathCache _grassCache = TimedPathCache();
+
+  /// Roots hanging into a pit, stirring slowly, and grass drooping over
+  /// the lips, between [left] and [right]: tapered shapes in one path.
+  void _buildHanging(Path hanging, double left, double right) {
+    bool seen(double x) => x > left && x < right;
     for (final root in _roots) {
       if (!seen(root.x)) continue;
-      any = true;
       final double sway = math.sin(wind.time * 0.9 + root.phase) * 0.04;
       final double endX = root.x + root.curl * root.length + sway;
       final double endY = root.y + root.length;
@@ -434,7 +468,6 @@ class HillGround extends BodyComponent {
     }
     for (final blade in _lipBlades) {
       if (!seen(blade.x)) continue;
-      any = true;
       final double sway = math.sin(wind.time * 1.7 + blade.phase) * 0.012;
       _taperedCurve(
         hanging,
@@ -450,25 +483,6 @@ class HillGround extends BodyComponent {
         blade.width,
       );
     }
-    if (any) canvas.drawPath(hanging, paint);
-
-    if (bare) return;
-    final double left = math.max(segment.left, (visible?.left ?? -1e9) - 0.6);
-    final double right = math.min(segment.right, (visible?.right ?? 1e9) + 0.6);
-    if (left >= right) return;
-    // Built fresh each frame: the web renderer records drawn paths by
-    // reference, so a path must not be changed once it has been drawn.
-    final grass = Path();
-    GrassPainter.addBlades(
-      grass,
-      left: left,
-      right: right,
-      surface: (x) =>
-          x < segment.left || x > segment.right ? null : drawnHeightAt(x),
-      style: GrassStyle.back,
-      wind: wind,
-    );
-    canvas.drawPath(grass, paint);
   }
 }
 
@@ -534,16 +548,25 @@ class FrontGrass extends Component {
   @override
   void render(Canvas canvas) {
     final Rect? visible = _camera?.visibleWorldRect;
-    // Built fresh each frame: the web renderer records drawn paths by
-    // reference, so a path must not be changed once it has been drawn.
-    final path = Path();
+    canvas.drawPath(
+      _cache.get(
+        wind.time,
+        visible?.left ?? -1e9,
+        visible?.right ?? 1e9,
+        _build,
+      ),
+      _paint,
+    );
+  }
+
+  /// Rebuilt at most 24 times a second (see [TimedPathCache]).
+  final TimedPathCache _cache = TimedPathCache();
+
+  void _build(Path path, double viewLeft, double viewRight) {
     for (final bank in banks) {
       final segment = bank.segment;
-      final double left = math.max(segment.left, (visible?.left ?? -1e9) - 0.3);
-      final double right = math.min(
-        segment.right,
-        (visible?.right ?? 1e9) + 0.3,
-      );
+      final double left = math.max(segment.left, viewLeft - 0.3);
+      final double right = math.min(segment.right, viewRight + 0.3);
       if (left >= right) continue;
       GrassPainter.addBlades(
         path,
@@ -556,6 +579,5 @@ class FrontGrass extends Component {
         wind: wind,
       );
     }
-    canvas.drawPath(path, _paint);
   }
 }

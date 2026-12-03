@@ -8,13 +8,15 @@ import 'package:umbra/game/umbra_game.dart';
 
 import 'support/campaign.dart';
 
-/// The bear traps in the dark of chapter 5 (an itch.io player gave up on
-/// them): they kill only what steps on them, never the boy beside one, and
+/// The bear traps in the dark of the fireflies room (an itch.io player gave
+/// up on them in chapter 5): they kill only what steps on them, never the boy beside one, and
 /// a running jump clears one.
 void main() {
   Future<(UmbraGame, Chapter, BearTrap)> setUp(WidgetTester tester) async {
     final game = await bootCampaign(tester);
-    final chapter = await enterChapter<Chapter>(tester, game, 4);
+    // Chapter 38 opens on the fireflies room (chapter 5's own copy went
+    // with the story chapters' extension rooms).
+    final chapter = await enterChapter<Chapter>(tester, game, 37);
     for (var i = 0; i < 60; i++) {
       game.update(1 / 60);
     }

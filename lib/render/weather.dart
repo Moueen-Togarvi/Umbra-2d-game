@@ -1,10 +1,12 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:flame/game.dart' show FlameGame;
 
 import '../world/stage.dart';
+import 'render_quality.dart';
 
 /// Rain driven slantwise across the picture, in front of everything.
 class Rain extends Component {
@@ -34,16 +36,27 @@ class Rain extends Component {
     final Rect? view = _camera?.visibleWorldRect;
     if (view == null) return;
     final double w = view.width + 4, h = view.height + 2;
-    for (var i = 0; i < count; i++) {
+    // Half the drops at reduced quality.
+    final int drops = RenderQuality.reduced ? count ~/ 2 : count;
+    if (_points.length != drops * 4) _points = Float32List(drops * 4);
+    for (var i = 0; i < drops; i++) {
       // Each drop falls at its own speed through the view and wraps.
       final double speed = 14 + (i * 37 % 9);
       final double u = (i * 0.6180339 % 1) * w;
       final double v = ((i * 0.4142 % 1) * h + _time * speed) % h;
       final double x = view.left - 2 + (u + v * -slant) % w;
       final double y = view.top - 1 + v;
-      canvas.drawLine(Offset(x, y), Offset(x + slant * 0.5, y + 0.5), _drop);
+      _points
+        ..[i * 4] = x
+        ..[i * 4 + 1] = y
+        ..[i * 4 + 2] = x + slant * 0.5
+        ..[i * 4 + 3] = y + 0.5;
     }
+    // Every drop in one call, not one line each.
+    canvas.drawRawPoints(PointMode.lines, _points, _drop);
   }
+
+  Float32List _points = Float32List(0);
 }
 
 /// Lightning: every few seconds the whole sky goes white for a moment and

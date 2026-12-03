@@ -31,7 +31,20 @@ class Firefly extends PositionComponent {
   static const double reach = .65;
 
   static const Color amber = Color(0xFFFFC266);
-  final Paint _glow = Paint();
+
+  /// The glow, built once at radius 1 and scaled; its fade is the paint's
+  /// alpha (a new gradient every frame churned the web renderer).
+  static final Paint _glow = Paint()
+    ..shader = Gradient.radial(
+      Offset.zero,
+      1,
+      [
+        amber.withValues(alpha: .85),
+        amber.withValues(alpha: .28),
+        amber.withValues(alpha: 0),
+      ],
+      const [0, .35, 1],
+    );
   static final Paint _core = Paint()..color = const Color(0xFFFFF1D6);
 
   @override
@@ -64,12 +77,12 @@ class Firefly extends PositionComponent {
     final fade = taken ? (1 - _taken / .7).clamp(0.0, 1.0) : 1.0;
     final pulse = .75 + .25 * math.sin(_time * 3.1 + index);
     final r = .5 * pulse * (taken ? 1 + _taken : 1);
-    _glow.shader = Gradient.radial(Offset.zero, r, [
-      amber.withValues(alpha: .85 * fade),
-      amber.withValues(alpha: .28 * fade),
-      amber.withValues(alpha: 0),
-    ], const [0, .35, 1]);
-    canvas.drawCircle(Offset.zero, r, _glow);
+    _glow.color = Color.fromRGBO(255, 255, 255, fade);
+    canvas
+      ..save()
+      ..scale(r)
+      ..drawCircle(Offset.zero, 1, _glow)
+      ..restore();
     _core.color = const Color(0xFFFFF1D6).withValues(alpha: fade);
     canvas.drawCircle(Offset.zero, .06, _core);
   }

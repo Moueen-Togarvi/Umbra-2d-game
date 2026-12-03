@@ -108,13 +108,14 @@ class ForegroundOverlay extends Component {
       _vignettePaint,
     );
 
-    _flickerPaint.color = Color.fromRGBO(
-      0,
-      0,
-      0,
-      reducedEffects() ? 0 : _flicker * settings.atmosphere * 0.45,
-    );
-    canvas.drawRect(full, _flickerPaint);
+    final double flicker = reducedEffects()
+        ? 0
+        : _flicker * settings.atmosphere * 0.45;
+    // A full-screen pass: skipped altogether when it would not show.
+    if (flicker > 0.004) {
+      _flickerPaint.color = Color.fromRGBO(0, 0, 0, flicker);
+      canvas.drawRect(full, _flickerPaint);
+    }
     final brightness = settings.brightness;
     if (brightness != 1) {
       canvas.drawColor(

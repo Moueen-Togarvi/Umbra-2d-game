@@ -391,6 +391,9 @@ class Ground extends BodyComponent with OffScreenCulling {
     Offset(body.position.x, body.position.y),
   );
 
+  TimedPathCache _grassCache = TimedPathCache(margin: 0);
+  double _grassX = double.nan, _grassTop = double.nan;
+
   @override
   void render(Canvas canvas) {
     if (!isOnScreen(_bounds)) return;
@@ -400,16 +403,25 @@ class Ground extends BodyComponent with OffScreenCulling {
     final double hw = _size.x / 2;
     final double cx = body.position.x;
     final double top = body.position.y - _size.y / 2;
-    // Built fresh each frame: the web renderer records drawn paths by
-    // reference, so a path must not be changed once it has been drawn.
-    final grass = Path();
-    GrassPainter.addBlades(
-      grass,
-      left: cx - hw + 0.02,
-      right: cx + hw - 0.02,
-      surface: (x) => top + _crumbs(x - cx),
-      style: GrassStyle.back,
-      wind: wind,
+    // Rebuilt at most 24 times a second while the slab lies still, and at
+    // once when it moves (see TimedPathCache).
+    if (cx != _grassX || top != _grassTop) {
+      _grassCache = TimedPathCache(margin: 0);
+      _grassX = cx;
+      _grassTop = top;
+    }
+    final grass = _grassCache.get(
+      wind.time,
+      cx - hw + 0.02,
+      cx + hw - 0.02,
+      (path, left, right) => GrassPainter.addBlades(
+        path,
+        left: left,
+        right: right,
+        surface: (x) => top + _crumbs(x - cx),
+        style: GrassStyle.back,
+        wind: wind,
+      ),
     );
     canvas.save();
     canvas.translate(-cx, -body.position.y);

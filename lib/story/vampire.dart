@@ -481,13 +481,19 @@ class Vampire extends Component
       dt,
     );
     _shield.step(mode == VampireMode.burn ? 1 : shieldGoal, dt);
-    _cape.step(
-      dt,
-      _shoulder,
-      facing,
-      _time,
-      falling: mode == VampireMode.drop && !landed,
-    );
+    // The cape is a cloth simulation run every tick: not for a vampire far
+    // off screen (the view is about 19 m wide). It starts again well before
+    // he could come into view, so it has settled by then.
+    final double? camX = _camera?.viewfinder.position.x;
+    if (camX == null || (x - camX).abs() < 25) {
+      _cape.step(
+        dt,
+        _shoulder,
+        facing,
+        _time,
+        falling: mode == VampireMode.drop && !landed,
+      );
+    }
   }
 
   @override

@@ -4,11 +4,14 @@ import 'dart:ui' as ui;
 import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
 
+import 'culling.dart';
+import 'render_quality.dart';
+
 enum WhiteBlossomTreeKind { windSwept, weeping }
 
 /// A surface-rooted blossom tree with a small, deterministic fall of petals.
 /// Pure scenery: it has no collision body and never changes gameplay physics.
-class WhiteBlossomTree extends PositionComponent {
+class WhiteBlossomTree extends PositionComponent with OffScreenCulling {
   WhiteBlossomTree({
     required this.kind,
     required Vector2 at,
@@ -56,6 +59,8 @@ class WhiteBlossomTree extends PositionComponent {
 
   @override
   void render(ui.Canvas canvas) {
+    // A whole painted tree and its petals: nothing to draw off screen.
+    if (!isOnScreen(toRect())) return;
     final image = _image;
     if (image != null) {
       final source = ui.Rect.fromLTWH(
@@ -76,7 +81,9 @@ class WhiteBlossomTree extends PositionComponent {
       }
     }
 
-    for (final petal in _petals) {
+    for (final (i, petal) in _petals.indexed) {
+      // Half the petals at reduced quality.
+      if (RenderQuality.reduced && i.isOdd) continue;
       final age = (_time + petal.delay) % petal.life;
       final progress = age / petal.life;
       final emitter = kind.emitters[petal.emitter];

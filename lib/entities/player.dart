@@ -1706,14 +1706,21 @@ class Player extends BodyComponent {
   }
 
   static const double _armReach = .44;
+  static final Paint _trailLayer = Paint();
 
   /// Fading copies of him where the dash has just carried him from.
   void _drawDashTrail(Canvas canvas, CharacterRigPose pose) {
     for (var i = _dashTrail.length - 1; i >= 1; i -= 2) {
       final behind = _dashTrail[i] - body.position;
+      // A layer only as big as the figure, not the whole screen.
+      _trailLayer.color = Color.fromRGBO(0, 0, 0, .32 * (1 - i / 7));
       canvas.saveLayer(
-        null,
-        Paint()..color = Color.fromRGBO(0, 0, 0, .32 * (1 - i / 7)),
+        Rect.fromCenter(
+          center: Offset(behind.x, behind.y),
+          width: GameConfig.playerHeight * 2,
+          height: GameConfig.playerHeight * 2,
+        ),
+        _trailLayer,
       );
       canvas.translate(behind.x, behind.y);
       _figure.drawRig(canvas, pose, hairSway: _hairSway);

@@ -8,6 +8,7 @@ import '../config/game_config.dart';
 import '../config/palette.dart';
 import '../physics/collision_layers.dart';
 import '../render/culling.dart';
+import '../render/render_quality.dart';
 import '../world/footprint.dart';
 import '../world/stage.dart';
 import 'player.dart';
@@ -159,9 +160,11 @@ class TimedHazardRow extends Component
     ..color = TrapInk.body.color
     ..strokeWidth = 0.05;
   static final Paint _bladeEdge = TrapInk.edge(0.06);
+  // The glow's blur is in world units (scaled with the canvas): 3.5 m was a
+  // near full-screen blur for every tongue of flame. 0.6 m still glows.
   static final Paint _fireOuter = Paint()
     ..color = Palette.trapGlow
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5);
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.6);
   static final Paint _fireInner = Paint()..color = Palette.trapEdge;
 
   @override
@@ -278,7 +281,10 @@ class TimedHazardRow extends Component
           if (o > 0) {
             final double flicker = 0.85 + 0.15 * math.sin(_time * 31 + i);
             final double top = floor - 2.2 * o * flicker;
-            for (final (paint, k) in [(_fireOuter, 1.0), (_fireInner, 0.45)]) {
+            for (final (paint, k) in [
+              if (!RenderQuality.reduced) (_fireOuter, 1.0),
+              (_fireInner, 0.45),
+            ]) {
               canvas.drawPath(
                 Path()
                   ..moveTo(x - hw * k, floor)
@@ -399,6 +405,13 @@ class CrumblingPlanks extends Component
           _timer[i] -= dt;
           if (_timer[i] <= 0) {
             _state[i] = 2;
+            // Given way, it only falls: it meets nothing on the way down.
+            // Still colliding, a plank this light was squeezed out from
+            // between his feet and the next stair at tens of metres a
+            // second and struck him dead (a "crushing" with no crusher).
+            for (final shape in _planks[i].shapes) {
+              shape.filter = Filter(categoryBits: 0, maskBits: 0);
+            }
             _planks[i]
               ..type = BodyType.dynamic
               ..angularVelocity = (i.isEven ? 1.5 : -1.5);

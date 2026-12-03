@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
+import 'render_quality.dart';
 
 /// What hangs close to the camera in a place.
 enum NearKind {
@@ -162,12 +163,16 @@ class NearLayer extends Component {
         ..save()
         ..translate(at, view.top)
         ..scale(scale);
-      // Out of focus: a soft rim round a solid middle.
+      // Out of focus: a soft rim round a solid middle (the rim, a second
+      // full pass, only at full quality).
+      if (!RenderQuality.reduced) {
+        canvas
+          ..save()
+          ..scale(1.04)
+          ..drawPath(path, _soft)
+          ..restore();
+      }
       canvas
-        ..save()
-        ..scale(1.04)
-        ..drawPath(path, _soft)
-        ..restore()
         ..drawPath(path, _solid)
         ..restore();
     }

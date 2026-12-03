@@ -99,12 +99,17 @@ void main() {
       var dead = false;
       double furthest = 0;
       var stuck = 0, frames = 0;
+      final deathLog = <String>[];
       for (var i = 0; i < 60 * 1200 && !chapter.isComplete; i++) {
         frames++;
         if (!game.intent.isScripted) pilot.tick();
         game.update(1 / 60);
         if (chapter.player.isDead && !dead) {
           deaths++;
+          deathLog.add(
+            '${chapter.player.deathCause.name}@'
+            '${chapter.player.body.position.x.toStringAsFixed(2)}',
+          );
           stuck = 0;
           furthest = chapter.checkpoints.activeCheckpoint.x;
         }
@@ -143,7 +148,7 @@ void main() {
         chapter.isComplete,
         isTrue,
         reason:
-            'chapter $number deaths=$deaths x=${p.body.position.x} '
+            'chapter $number deaths=$deaths $deathLog x=${p.body.position.x} '
             'y=${p.body.position.y} mode=${p.interactions.mode} room=${pilot.previous?.kind} '
             'crates=${pilot.previous?.crates.map((c) => c.body.position).toList()} '
             'gate=${pilot.previous?.gate?.travel} pan=${pilot.previous?.pan?.travel} water=${pilot.previous?.water?.level} '

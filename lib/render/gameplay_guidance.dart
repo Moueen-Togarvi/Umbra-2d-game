@@ -132,6 +132,7 @@ class GameplayGuidance extends Component {
       _idle += dt;
     }
 
+    _targetsAge += dt;
     _combatLesson(place, boy);
 
     if (!settings.tutorialComplete &&
@@ -192,6 +193,10 @@ class GameplayGuidance extends Component {
   /// Chapter 1 points at Slash by the dummy and at the first vampire's
   /// wind-up (time slows for it, once), and at Throw for a vampire out of
   /// reach. Chapter 2 points at Dash the first time a claw winds up.
+  List<CombatTarget> _targets = const [];
+  Object? _targetsOf;
+  double _targetsAge = double.infinity;
+
   void _combatLesson(Stage place, Player boy) {
     prompt = null;
     promptTarget = null;
@@ -206,8 +211,16 @@ class GameplayGuidance extends Component {
     final facing = boy.facing;
     CombatTarget? close, far;
     bool telegraph = false;
-    for (final target in place.descendants().whereType<CombatTarget>()) {
+    // Walking the whole tree is costly at 120 ticks a second: the list of
+    // targets is refreshed ten times a second (and on a new stage).
+    if (_targetsAge >= .1 || !identical(_targetsOf, place)) {
+      _targets = place.descendants().whereType<CombatTarget>().toList();
+      _targetsOf = place;
+      _targetsAge = 0;
+    }
+    for (final target in _targets) {
       if (!target.canReceiveCombatHit) continue;
+      if (target is Component && !(target as Component).isMounted) continue;
       final delta = target.combatPosition - at;
       if (delta.y.abs() > 1.6 || delta.x * facing < -.3) continue;
       final d = delta.x.abs();

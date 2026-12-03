@@ -32,15 +32,18 @@ void main() {
     expect(intent.preferKeyboard, isFalse);
   });
 
-  test('outside CrazyGames the SDK is inactive and every call is safe', () async {
-    await CrazyGames.init();
-    expect(CrazyGames.active, isFalse);
-    expect(CrazyGames.deviceType, isNull);
-    expect(CrazyGames.muteAudio, isFalse);
-    expect(CrazyGames.getItem('umbra.save'), isNull);
-    CrazyGames.setItem('umbra.save', '{}');
-    CrazyGames.gameplayStart();
-    CrazyGames.gameplayStop();
-    CrazyGames.reportCompletedPercentage(50);
-  });
+  test(
+    'outside CrazyGames the SDK is inactive and every call is safe',
+    () async {
+      await CrazyGames.init();
+      expect(CrazyGames.active, isFalse);
+      expect(CrazyGames.deviceType, isNull);
+      expect(CrazyGames.muteAudio, isFalse);
+      expect(CrazyGames.getItem('umbra.save'), isNull);
+      CrazyGames.setItem('umbra.save', '{}');
+      CrazyGames.gameplayStart();
+      CrazyGames.gameplayStop();
+      CrazyGames.reportCompletedPercentage(50);
+    },
+  );
 }

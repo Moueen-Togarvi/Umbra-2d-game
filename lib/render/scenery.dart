@@ -161,6 +161,8 @@ class SceneryProp extends Component implements BackdropDrawable {
     paint(canvas, cam, _stage?.moods.at(cam.x) ?? Mood.fog);
   }
 
+  Color? _filterTone;
+
   /// Draws the art for a camera at [cam] on a canvas in world metres.
   @override
   void paint(Canvas canvas, Vector2 cam, Mood mood) {
@@ -169,9 +171,18 @@ class SceneryProp extends Component implements BackdropDrawable {
     final Rect rect = drawnRect = rectFor(cam);
     final Rect? view = _camera?.visibleWorldRect;
     if (view != null && !view.inflate(0.5).overlaps(rect)) return;
-    _paint.colorFilter = fog <= 0.001
-        ? null
-        : ColorFilter.mode(toneFor(mood), BlendMode.srcIn);
+    // One filter per tone, kept: a new one every frame churned the web
+    // renderer, and the tone changes only between moods.
+    if (fog <= 0.001) {
+      _paint.colorFilter = null;
+      _filterTone = null;
+    } else {
+      final Color tone = toneFor(mood);
+      if (tone != _filterTone) {
+        _filterTone = tone;
+        _paint.colorFilter = ColorFilter.mode(tone, BlendMode.srcIn);
+      }
+    }
     final Rect source = Rect.fromLTWH(
       0,
       0,

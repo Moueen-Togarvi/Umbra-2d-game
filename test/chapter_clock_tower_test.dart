@@ -81,7 +81,10 @@ void main() {
           cooldown = 0.8;
           jump('overCrate');
         }
-        if (x > 32 && x < 38 && !tower.gear.jammed) axis = 0;
+        // The gear takes a second or so to grind to a halt on the crate:
+        // wait for the hammer to stop well short of its reach (its swing
+        // kills from about x 32.05; running in he slides ~0.3 m to a stop).
+        if (x > 31.4 && x < 38 && !tower.gear.jammed) axis = 0;
         // The hand: from the lip, as soon as it lies level towards him.
         if (x > 42 && x < ClockTowerChapter.shaftLeft && feet > 6.8) {
           final bool ready =

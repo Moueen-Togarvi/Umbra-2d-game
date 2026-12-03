@@ -8,6 +8,7 @@ import '../config/game_config.dart';
 import '../config/palette.dart';
 import '../physics/collision_layers.dart';
 import '../render/culling.dart';
+import '../render/render_quality.dart';
 import '../world/footprint.dart';
 import '../world/stage.dart';
 import 'physics_props.dart';
@@ -319,9 +320,11 @@ class Collapse extends Component with OffScreenCulling implements HasFootprint {
 
   static final Paint _stone = TrapInk.body;
 
+  // The glow's blur is in world units (scaled with the canvas): 3.5 m was a
+  // near full-screen blur for every tongue of flame. 0.6 m still glows.
   static final Paint _flameOuter = Paint()
     ..color = Palette.trapGlow
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5);
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.6);
   static final Paint _flameInner = Paint()..color = Palette.trapEdge;
   static final Paint _char = Paint()..color = const Color(0xFF050404);
 
@@ -335,7 +338,10 @@ class Collapse extends Component with OffScreenCulling implements HasFootprint {
       final double near = 1 - (front - x) / 6;
       final double h =
           (0.6 + 1.6 * near) * (0.75 + 0.25 * math.sin(_time * 9 + x * 3.1));
-      for (final (paint, k) in [(_flameOuter, 1.0), (_flameInner, 0.5)]) {
+      for (final (paint, k) in [
+        if (!RenderQuality.reduced) (_flameOuter, 1.0),
+        (_flameInner, 0.5),
+      ]) {
         canvas.drawPath(
           Path()
             ..moveTo(x - 0.3 * k, floor)

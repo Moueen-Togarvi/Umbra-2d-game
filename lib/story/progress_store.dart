@@ -24,6 +24,12 @@ class ProgressStore {
   });
   final SharedPreferences? _prefs;
   static const key = 'umbra.campaign.v3';
+
+  /// The chapters' room layout. A saved checkpoint is an index into a
+  /// chapter's checkpoints, so when the layout changes (2: the shorter
+  /// chapters of 2026-12-03) an old one could name the wrong room: it is
+  /// dropped once, and Continue starts that chapter from its beginning.
+  static const layout = 2;
   static const backupKey = 'umbra.campaign.v3.backup';
   static const _legacyKey = 'umbra.campaign.v2';
   static const _legacyBackupKey = 'umbra.campaign.v2.backup';
@@ -70,11 +76,13 @@ class ProgressStore {
               final tiersRaw = data['weapons'];
               final slotsRaw = data['equipped'];
               final pickupsRaw = data['pickups'];
+              final bool sameLayout =
+                  (data['layout'] as num?)?.toInt() == layout;
               final store = ProgressStore._(
                 prefs,
                 reached,
                 current,
-                data['checkpoint'] as String?,
+                sameLayout ? data['checkpoint'] as String? : null,
                 weaponTiers: version == 3 && tiersRaw is Map
                     ? {
                         for (final entry in tiersRaw.entries)
@@ -110,7 +118,7 @@ class ProgressStore {
                     : migratedPickups,
               );
               store._readRun(data);
-              if (version == 2) await store._save();
+              if (version == 2 || !sameLayout) await store._save();
               return store;
             }
           } catch (_) {
@@ -179,6 +187,7 @@ class ProgressStore {
   Future<void> _save() {
     final value = jsonEncode({
       'version': 3,
+      'layout': layout,
       'furthest': CampaignCatalog.ids[_reached],
       'chapter': CampaignCatalog.ids[_current],
       'checkpoint': checkpoint,

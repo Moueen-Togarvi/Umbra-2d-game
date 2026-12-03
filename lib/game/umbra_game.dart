@@ -26,6 +26,7 @@ import '../entities/weapon_pickup.dart';
 import '../input/keyboard_input.dart';
 import '../input/player_intent.dart';
 import '../input/touch_controls.dart';
+import '../render/render_quality.dart';
 import '../render/debug_hud.dart';
 import '../render/death_feedback.dart';
 import '../render/fog_backdrop.dart';
@@ -148,7 +149,7 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
   bool _controlsMounted = false;
   late final GameplayGuidance _guidance;
   bool _performanceReduced = false;
-  double _lowFpsSeconds = 0, _highFpsSeconds = 0;
+  double _lowFpsSeconds = 0;
 
   /// Owns the held-state of the on-screen walk buttons. Held as a field because
   /// the button callbacks close over it and it has to outlive [onLoad].
@@ -324,6 +325,12 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
   double get cameraTrauma => _trauma;
 
   static const double _simulationStep = 1 / 120;
+
+  /// The most simulation ticks one displayed frame may run. Each tick
+  /// updates the whole game, so letting a slow frame catch up with a dozen
+  /// made the next frame slower still (a spiral on weak laptops in the
+  /// browser). Below 30 FPS the game runs a little slow instead.
+  static const int _maxTicksPerFrame = 4;
   double _simulationAccumulator = 0;
   bool _debugVisible = DebugHud.enabled;
   double _fps = 0, _frameElapsed = 0;
@@ -654,16 +661,14 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
         _fps = _displayFrames / _frameElapsed;
         if (_fps < 42) {
           _lowFpsSeconds += _frameElapsed;
-          _highFpsSeconds = 0;
-        } else if (_fps > 55) {
-          _highFpsSeconds += _frameElapsed;
-          _lowFpsSeconds = 0;
         } else {
-          _lowFpsSeconds = _highFpsSeconds = 0;
+          _lowFpsSeconds = 0;
         }
-        if (_lowFpsSeconds >= 3) _performanceReduced = true;
-        if (_performanceReduced && _highFpsSeconds >= 10) {
-          _performanceReduced = false;
+        // Once the frame rate has stayed low, the cheaper drawing stays for
+        // the session: switching back and forth only made it stutter.
+        if (_lowFpsSeconds >= 3 && !_performanceReduced) {
+          _performanceReduced = true;
+          RenderQuality.reduced = true;
         }
         _frameElapsed = 0;
         _displayFrames = 0;
@@ -689,7 +694,10 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
     _hitStop = math.max(0, _hitStop - frameDt);
     final simulationFrameDt = frameDt * held * (_stage?.timeScale ?? 1);
     _simulationAccumulator += simulationFrameDt;
-    while (_simulationAccumulator + 1e-10 >= _simulationStep) {
+    var ticks = 0;
+    while (_simulationAccumulator + 1e-10 >= _simulationStep &&
+        ticks < _maxTicksPerFrame) {
+      ticks++;
       super.update(_simulationStep);
       final player = _player;
       if (player != null && player.isMounted) {
@@ -707,6 +715,13 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
       _simulationAccumulator = math.max(
         0,
         _simulationAccumulator - _simulationStep,
+      );
+    }
+    // Time the cap left over is dropped, not carried into the next frame.
+    if (ticks == _maxTicksPerFrame) {
+      _simulationAccumulator = math.min(
+        _simulationAccumulator,
+        _simulationStep,
       );
     }
     // Cards and credits follow active elapsed time, like the music. The

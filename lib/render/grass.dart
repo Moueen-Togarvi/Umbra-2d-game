@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'render_quality.dart';
+
 /// The wind and whatever is pushing through the grass, shared by every
 /// patch of grass in the level so they all sway together.
 class GrassWind {
@@ -90,7 +92,8 @@ abstract final class GrassPainter {
     required GrassStyle style,
     required GrassWind wind,
   }) {
-    final double spacing = style.spacing;
+    // At reduced quality, half the blades (every other root position).
+    final double spacing = style.spacing * (RenderQuality.reduced ? 2 : 1);
     final double t = wind.time;
     final bool pushed = wind.pusherX.isFinite;
     for (
@@ -164,5 +167,47 @@ abstract final class GrassPainter {
           ..close();
       }
     }
+  }
+}
+
+/// A path rebuilt at most [rate] times a second, and whenever the range it
+/// must cover leaves the range it was built for. Swaying grass and roots
+/// need no more than that, and redrawing an unchanged path is far cheaper
+/// than building hundreds of blades every frame. Each rebuild makes a new
+/// [Path]: the web renderer records drawn paths by reference, so a path is
+/// never changed once it has been drawn.
+class TimedPathCache {
+  TimedPathCache({this.rate = 24, this.margin = 1.0});
+
+  final double rate;
+
+  /// How far beyond the requested range a rebuild covers, metres, so the
+  /// camera can move a little before the next one.
+  final double margin;
+
+  Path? _path;
+  double _builtAt = double.negativeInfinity;
+  double _left = 0, _right = 0;
+
+  /// The path for [left]..[right] at [time], from [build] when stale.
+  Path get(
+    double time,
+    double left,
+    double right,
+    void Function(Path path, double left, double right) build,
+  ) {
+    final Path? cached = _path;
+    if (cached != null &&
+        (time - _builtAt).abs() < 1 / rate &&
+        left >= _left &&
+        right <= _right) {
+      return cached;
+    }
+    final path = Path();
+    _left = left - margin;
+    _right = right + margin;
+    build(path, _left, _right);
+    _builtAt = time;
+    return _path = path;
   }
 }

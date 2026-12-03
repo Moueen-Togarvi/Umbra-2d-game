@@ -13,7 +13,7 @@ The campaign has 40 chapters in eight groups of five. Original story chapters ap
 | 31–35 | Furnace Passage → Outer Ramparts → The Great Gate → The Moat → The Storm |
 | 36–40 | Shattered Coast → Last Watch → Eastern Woods → Homeward Road → Dawn |
 
-Stable IDs and display names live in `lib/chapters/campaign_catalog.dart`; `tools/campaign40.json` describes the same artwork roster. `JourneyChapter.routes` selects authored room combinations, while original chapters append routes through `Chapter.extensionPlans`. Physics dimensions and jump tuning remain unchanged.
+Stable IDs and display names live in `lib/chapters/campaign_catalog.dart`; `tools/campaign40.json` describes the same artwork roster. `JourneyChapter.routes` lists each journey's five authored rooms and `JourneyChapter.keptRoomIndices` picks the three that are built (first, second and finale, with a few exceptions noted there); each kept room keeps its original route index for floor, variant and staging. Original chapters could append rooms through `Chapter.extensionPlans`, which is now empty so they stay short. Physics dimensions and jump tuning remain unchanged.
 
 Chapters 30, 32, 33 and 35–40 include connected upper/lower sections. Unloading a chest lets the counterweighted lift rise to an upper control. That control drains the low passage below; the player returns through the courtyard, then reuses the unloaded chest in the crawl route. A visible pipe connects the control and drain. Last Watch also links the control to a shutter that exposes its exit watcher to light. These sections restore as complete only at the next safe boundary; restarting inside one rebuilds the lift, chest, water and raised pedal together.
 

@@ -71,23 +71,13 @@ abstract class Chapter extends Stage {
   double get coreWidth => 0;
   double get coreExitX => coreWidth - 4;
   List<double> get coreCheckpointXs => const [];
-  static const extensionPlans = <int, List<PuzzleKind>>{
-    1: [PuzzleKind.bats, PuzzleKind.crawl, PuzzleKind.plateGate],
-    5: [PuzzleKind.fireflies, PuzzleKind.bridge, PuzzleKind.bog],
-    6: [PuzzleKind.cages, PuzzleKind.ropeClimb],
-    8: [PuzzleKind.stalactites, PuzzleKind.raft],
-    11: [PuzzleKind.crusher, PuzzleKind.coffinHands, PuzzleKind.twoCrates],
-    13: [PuzzleKind.fallingFloor, PuzzleKind.boulder, PuzzleKind.barrelRun],
-    16: [PuzzleKind.fallingStairs, PuzzleKind.timedDoor],
-    18: [PuzzleKind.moonWindow, PuzzleKind.patrol, PuzzleKind.fireChase],
-    20: [PuzzleKind.chandelier, PuzzleKind.pendulum, PuzzleKind.cages],
-    22: [PuzzleKind.hammer, PuzzleKind.crusher],
-    25: [PuzzleKind.cages, PuzzleKind.crawl],
-    28: [PuzzleKind.movingPlatform, PuzzleKind.drain],
-    33: [PuzzleKind.drawbridge, PuzzleKind.cageLift],
-    35: [PuzzleKind.rockfall, PuzzleKind.collapse],
-    40: [PuzzleKind.chase, PuzzleKind.logBridge],
-  };
+
+  /// Journey-style rooms added after a story chapter's own ending, by
+  /// chapter number. Empty: the user asked for shorter chapters
+  /// (2026-12-03), so each story chapter is its hand-built part only. A
+  /// chapter listed here gets those rooms (and their ambush and bat roost)
+  /// appended again.
+  static const extensionPlans = <int, List<PuzzleKind>>{};
   double get extensionRoomLength => number <= 5
       ? 36
       : number <= 10

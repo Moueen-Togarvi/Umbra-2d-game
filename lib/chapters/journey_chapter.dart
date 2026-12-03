@@ -220,8 +220,6 @@ class JourneyChapter extends Chapter {
     return PuzzleRoom.trimmed(kind, base > setPiece ? base : setPiece);
   }
 
-
-
   /// Ground rhythm changes by arc. The first room remains at the common spawn;
   /// later rooms climb, dip and return through short connecting slopes.
   double floorOf(int i) {
@@ -253,11 +251,36 @@ class JourneyChapter extends Chapter {
     (38, 2),
   };
 
+  /// Which of a route's rooms are built, by their place in [routes]. A
+  /// journey keeps three: its first, its second and its finale (the user
+  /// asked for shorter chapters, 2026-12-03). These few keep others: 3 so
+  /// a room has clear ground for its ambush, 27, 36 and 37 for their set
+  /// pieces (a return loop must not be the last room), and 34 (four rooms)
+  /// so no step between floors is too tall.
+  static const _keptRooms = <int, List<int>>{
+    3: [0, 3, 4],
+    27: [0, 3, 4],
+    34: [0, 2, 3],
+    36: [0, 3, 4],
+    37: [0, 2, 4],
+  };
+
+  /// The route positions of the rooms this chapter builds, in order.
+  List<int> get keptRoomIndices {
+    final int count = routes[number]!.length;
+    if (count <= 3) return [for (var i = 0; i < count; i++) i];
+    return _keptRooms[number] ?? [0, 1, count - 1];
+  }
+
   List<PuzzleRoom> _buildRooms() {
     final result = <PuzzleRoom>[];
+    final route = routes[number]!;
     // Where the next room's ground begins.
     double x = 4;
-    for (final (i, kind) in routes[number]!.indexed) {
+    // Each room keeps its place in the full route ([i]) for its floor,
+    // variant and staging, so a kept room is built exactly as before.
+    for (final i in keptRoomIndices) {
+      final kind = route[i];
       final length = roomLength(kind);
       final lead = PuzzleRoom.leadIn[kind] ?? 0;
       x -= lead;

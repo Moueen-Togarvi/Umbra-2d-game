@@ -9,6 +9,7 @@ import '../chapters/campaign_catalog.dart';
 import '../config/palette.dart';
 import '../game/umbra_game.dart';
 import '../platform/crazygames.dart';
+import '../render/render_quality.dart';
 import '../platform/playables.dart';
 import 'menu_scene.dart';
 import 'main_menu_choice.dart';
@@ -282,17 +283,26 @@ class _TitleScreenState extends State<TitleScreen>
               ),
               child: const MenuScene(),
             ),
-            BackdropFilter(
-              filter: ui.ImageFilter.blur(
-                sigmaX: _page == _Page.main ? 3 : 8,
-                sigmaY: _page == _Page.main ? 3 : 8,
-              ),
-              child: ColoredBox(
+            // A full-screen blur every frame over the moving scene: dropped
+            // at reduced quality, where a slightly darker shade stands in.
+            if (RenderQuality.reduced)
+              ColoredBox(
                 color: _page == _Page.main
-                    ? const Color(0x66080A0B)
-                    : const Color(0xA6080A0B),
+                    ? const Color(0x80080A0B)
+                    : const Color(0xBF080A0B),
+              )
+            else
+              BackdropFilter(
+                filter: ui.ImageFilter.blur(
+                  sigmaX: _page == _Page.main ? 3 : 8,
+                  sigmaY: _page == _Page.main ? 3 : 8,
+                ),
+                child: ColoredBox(
+                  color: _page == _Page.main
+                      ? const Color(0x66080A0B)
+                      : const Color(0xA6080A0B),
+                ),
               ),
-            ),
             FadeTransition(
               opacity: CurvedAnimation(
                 parent: _fade,

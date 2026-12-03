@@ -45,7 +45,13 @@ import sys
 p = sys.argv[1]
 s = open(p).read()
 sdk = ('  <!-- CrazyGames SDK v3: must load before any game code. -->\n'
-       '  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n')
+       '  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n'
+       '  <!-- Render at most 1.25 device pixels per CSS pixel: on a 2x screen\n'
+       '       the canvas has 2.5x fewer pixels to fill each frame, and the\n'
+       '       fogged art looks the same. Read by Flutter at start-up. -->\n'
+       '  <script>(function(){var r=Math.min(window.devicePixelRatio||1,1.25);'
+       'try{Object.defineProperty(window,"devicePixelRatio",'
+       '{get:function(){return r;},configurable:true});}catch(e){}})();</script>\n')
 assert '</head>' in s and 'crazygames-sdk' not in s
 s = s.replace('</head>', sdk + '</head>', 1)
 old = '<style>html, body { background-color: #0B0B0B; }</style>'

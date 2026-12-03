@@ -40,7 +40,15 @@ class DustField extends Component {
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.round
     ..strokeWidth = 0.009;
-  static final Paint _puff = Paint();
+
+  /// Built once at radius 1 and scaled; its fading is the paint's alpha.
+  static final Paint _puff = Paint()
+    ..shader = Gradient.radial(
+      Offset.zero,
+      1,
+      const [Color(0x1ECDCDCD), Color(0x0ACDCDCD), Color(0x00CDCDCD)],
+      const [0, 0.55, 1],
+    );
 
   @override
   void update(double dt) {
@@ -181,18 +189,13 @@ class DustField extends Component {
           // A soft-edged haze: a radial gradient fading to nothing, so it
           // reads as dust in the air, not a ring.
           final double radius = mote.size * (1 + 2.2 * t);
-          final int alpha = (30 * (1 - t) * (1 - t)).round();
-          _puff.shader = Gradient.radial(
-            at,
-            radius,
-            [
-              Color.fromARGB(alpha, 205, 205, 205),
-              Color.fromARGB(alpha ~/ 3, 205, 205, 205),
-              const Color(0x00CDCDCD),
-            ],
-            const [0, 0.55, 1],
-          );
-          canvas.drawCircle(at, radius, _puff);
+          _puff.color = Color.fromRGBO(255, 255, 255, (1 - t) * (1 - t));
+          canvas
+            ..save()
+            ..translate(at.dx, at.dy)
+            ..scale(radius)
+            ..drawCircle(Offset.zero, 1, _puff)
+            ..restore();
       }
     }
   }

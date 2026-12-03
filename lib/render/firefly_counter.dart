@@ -27,7 +27,14 @@ class FireflyCounter extends Component {
   static const double showSeconds = 3.5;
   static const double fadeSeconds = .6;
   double get opacity => (_showFor / fadeSeconds).clamp(0.0, 1.0);
-  final Paint _glow = Paint();
+
+  /// Built once at radius 1 and scaled (see the firefly's own glow).
+  final Paint _glow = Paint()
+    ..shader = Gradient.radial(Offset.zero, 1, [
+      Firefly.amber.withValues(alpha: .6),
+      Firefly.amber.withValues(alpha: 0),
+    ]);
+  final Paint _layer = Paint();
   static final Paint _core = Paint()..color = const Color(0xFFFFF1D6);
 
   @override
@@ -63,14 +70,18 @@ class FireflyCounter extends Component {
     }
     final alpha = opacity;
     if (alpha <= 0) return;
-    canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+    // Faded as one, in a layer only as big as the counter (a full-screen
+    // layer every frame cost a whole extra pass).
+    _layer.color = Color.fromRGBO(0, 0, 0, alpha);
+    canvas.saveLayer(Rect.fromLTWH(0, 0, 70 + _text.width, 70), _layer);
     const at = Offset(34, 34);
     final r = 13 + 6 * _flash;
-    _glow.shader = Gradient.radial(at, r, [
-      Firefly.amber.withValues(alpha: .6),
-      Firefly.amber.withValues(alpha: 0),
-    ]);
-    canvas.drawCircle(at, r, _glow);
+    canvas
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..scale(r)
+      ..drawCircle(Offset.zero, 1, _glow)
+      ..restore();
     canvas.drawCircle(at, 3, _core);
     _text.paint(canvas, Offset(at.dx + 18, at.dy - _text.height / 2));
     canvas.restore();
