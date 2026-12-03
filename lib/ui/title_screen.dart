@@ -8,11 +8,15 @@ import '../chapters/chapters.dart';
 import '../chapters/campaign_catalog.dart';
 import '../config/palette.dart';
 import '../game/umbra_game.dart';
+import '../platform/crazygames.dart';
+import '../platform/playables.dart';
 import 'menu_scene.dart';
 import 'main_menu_choice.dart';
+import 'menu_frame_painter.dart';
 import 'menu_word.dart';
 import 'control_layout_editor.dart';
 import 'chapter_carousel.dart';
+import 'controls_screen.dart';
 import 'settings_panel.dart';
 import 'wordmark.dart';
 
@@ -51,6 +55,12 @@ class _TitleScreenState extends State<TitleScreen>
     // The menu covers the screen: the world behind it is not drawn.
     widget.game.coveredByMenu = true;
     widget.game.titleBack = _back;
+    // The menu is ready to use: YouTube may take its loading spinner away,
+    // and CrazyGames' loading report ends.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Playables.gameReady();
+      CrazyGames.loadingStop();
+    });
   }
 
   @override
@@ -129,11 +139,12 @@ class _TitleScreenState extends State<TitleScreen>
             : () => _go(director.begin),
       ),
       ('Chapters', () => _open(_Page.chapters)),
+      ('Controls', () => _open(_Page.controls)),
       ('Settings', () => _settings(SettingsTab.display)),
     ];
     Widget mainMenu() => Positioned.fill(
       child: CustomPaint(
-        painter: const _MainMenuFramePainter(),
+        painter: const MenuFramePainter(),
         child: Stack(
           children: [
             SafeArea(
@@ -344,6 +355,7 @@ class _TitleScreenState extends State<TitleScreen>
                         reached: reached,
                         initialIndex: progress.current,
                         currentIndex: progress.current,
+                        stars: progress.starsFor,
                         onBack: () => _open(_Page.main),
                         onPlay: (i) {
                           if (director != null) {
@@ -355,6 +367,10 @@ class _TitleScreenState extends State<TitleScreen>
                           }
                         },
                       ),
+                    ),
+                  if (_page == _Page.controls)
+                    Positioned.fill(
+                      child: ControlsScreen(onBack: () => _open(_Page.main)),
                     ),
                   if (_page == _Page.settings)
                     Positioned.fill(
@@ -394,47 +410,4 @@ class _TitleScreenState extends State<TitleScreen>
   }
 }
 
-enum _Page { main, chapters, settings, confirmBegin }
-
-class _MainMenuFramePainter extends CustomPainter {
-  const _MainMenuFramePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTRB(
-      size.width * .09,
-      size.height * .07,
-      size.width * .91,
-      size.height * .93,
-    );
-    final paint = Paint()
-      ..color = const Color(0x82D2D4D0)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    canvas.drawRect(rect, paint);
-
-    final corner = 18.0;
-    final notch = 7.0;
-    final details = Path()
-      ..moveTo(rect.left + corner, rect.top)
-      ..lineTo(rect.left + notch, rect.top)
-      ..lineTo(rect.left + notch, rect.top + notch)
-      ..lineTo(rect.left, rect.top + notch)
-      ..moveTo(rect.right - corner, rect.top)
-      ..lineTo(rect.right - notch, rect.top)
-      ..lineTo(rect.right - notch, rect.top + notch)
-      ..lineTo(rect.right, rect.top + notch)
-      ..moveTo(rect.left + corner, rect.bottom)
-      ..lineTo(rect.left + notch, rect.bottom)
-      ..lineTo(rect.left + notch, rect.bottom - notch)
-      ..lineTo(rect.left, rect.bottom - notch)
-      ..moveTo(rect.right - corner, rect.bottom)
-      ..lineTo(rect.right - notch, rect.bottom)
-      ..lineTo(rect.right - notch, rect.bottom - notch)
-      ..lineTo(rect.right, rect.bottom - notch);
-    canvas.drawPath(details, paint..color = const Color(0xC2D2D4D0));
-  }
-
-  @override
-  bool shouldRepaint(covariant _MainMenuFramePainter oldDelegate) => false;
-}
+enum _Page { main, chapters, settings, confirmBegin, controls }

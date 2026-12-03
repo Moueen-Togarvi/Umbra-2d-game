@@ -14,6 +14,7 @@ import '../world/stage.dart';
 import 'castle_props.dart' show TallBookcase;
 import 'physics_props.dart';
 import 'player.dart';
+import 'trap_props.dart';
 
 const Color _black = Color(0xFF060606);
 
@@ -286,6 +287,7 @@ class FireflyGuide extends Component with OffScreenCulling {
     required this.floor,
     required this.stops,
     required this.stage,
+    this.traps = const [],
   }) : super(priority: 40);
 
   final double left, right, floor;
@@ -293,6 +295,13 @@ class FireflyGuide extends Component with OffScreenCulling {
   /// What they show him, in order: the x of each thing in the way.
   final List<double> stops;
   final Stage stage;
+
+  /// The traps in the dark. Each one still set is drawn faintly over the
+  /// darkness once he is near, so a trap is never wholly unseen: the
+  /// fireflies show the way, they are not the only way to see it.
+  final List<BearTrap> traps;
+  static const double trapSeenFrom = 6.5;
+  final Paint _faint = Paint();
 
   final Vector2 centre = Vector2.zero();
   double _time = 0;
@@ -318,7 +327,8 @@ class FireflyGuide extends Component with OffScreenCulling {
         : math.min(next, math.max(bx + 3, left + 1.5));
     final double hover = floor - 1.1 + math.sin(_time * 1.3) * 0.15;
     final Vector2 to = Vector2(goal, hover) - centre;
-    final double step = math.min(to.length, dt * 3.4);
+    // Faster than he runs, so the light reaches each trap before he does.
+    final double step = math.min(to.length, dt * 5.0);
     if (to.length > 1e-4) centre.add(to.normalized() * step);
   }
 
@@ -350,10 +360,23 @@ class FireflyGuide extends Component with OffScreenCulling {
     }
 
     final double flicker = 0.92 + 0.08 * math.sin(_time * 7.3);
-    light(centre.toOffset(), 3.1 * flicker, 1);
+    light(centre.toOffset(), 3.6 * flicker, 1);
     final Player boy = stage.player;
     if (boy.isMounted) light(boy.body.position.toOffset(), 1.3, 0.55);
     canvas.restore();
+    // The traps near him, faint over the dark.
+    if (boy.isMounted) {
+      final double bx = boy.body.position.x;
+      for (final trap in traps) {
+        final double d = (trap.x - bx).abs();
+        if (trap.sprung || d > trapSeenFrom) continue;
+        final double alpha = (1.0 - 0.4 * d / trapSeenFrom).clamp(0.0, 1.0);
+        _faint.color = Color.fromRGBO(0, 0, 0, alpha);
+        canvas.saveLayer(trap.zone.inflate(0.9), _faint);
+        trap.render(canvas);
+        canvas.restore();
+      }
+    }
     // The fireflies themselves, each on its own loop.
     for (var i = 0; i < 7; i++) {
       final double t = _time * (0.9 + i * 0.13) + i * 2.1;

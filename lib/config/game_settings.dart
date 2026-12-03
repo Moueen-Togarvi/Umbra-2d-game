@@ -4,6 +4,8 @@ import 'dart:ui' show Offset;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../platform/cloud_save.dart';
+
 /// User preferences, independent of chapter progress and physics tuning.
 class GameSettings extends ChangeNotifier {
   // Keep the public constructor argument readable while storage remains private.
@@ -37,6 +39,18 @@ class GameSettings extends ChangeNotifier {
 
   /// Music on or off, and all sound on or off (the speaker).
   late bool musicOn, soundOn, vibration;
+
+  /// Set by the hosting platform (YouTube Playables asks for silence): all
+  /// game audio stops while it is true, and the player's own settings are
+  /// kept as they were. Never saved.
+  bool platformMuted = false;
+
+  void setPlatformMuted(bool muted) {
+    if (platformMuted == muted) return;
+    platformMuted = muted;
+    notifyListeners();
+  }
+
   late bool cameraShake, leftHanded;
   late bool reducedMotion;
   late bool tutorialComplete;
@@ -169,6 +183,7 @@ class GameSettings extends ChangeNotifier {
   Future<void> _store(Future<bool>? Function() write) async {
     try {
       await write();
+      CloudSave.schedule();
     } catch (error) {
       if (kDebugMode) debugPrint('Settings could not be saved: $error');
     }

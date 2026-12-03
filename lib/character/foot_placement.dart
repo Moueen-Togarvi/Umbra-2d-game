@@ -22,26 +22,16 @@ class FootPlacement {
   double _facing = 1;
   double _travelDirection = 1;
   bool _wasGrounded = false;
-  int _stance = 0;
 
-  /// Idle stance, as fractions of height ahead of the centre: one foot a
-  /// little forward, one a little back, the way a child stands.
-  static const double idleFront = 0.07, idleBack = -0.06;
-
-  /// The stances he shifts between while standing about, the first being
-  /// [idleFront] and [idleBack].
-  static const List<(double, double)> _stances = [
-    (idleFront, idleBack),
-    (0.035, -0.09),
-    (0.10, -0.035),
-  ];
+  /// Idle stance, as fractions of height ahead of the centre: the feet
+  /// together under the hips, just apart enough that both show. (A wide
+  /// front-and-back stance read as a frozen stride; the user asked for the
+  /// feet side by side, 2026-11-23.)
+  static const double idleFront = 0.022, idleBack = -0.018;
 
   /// A step in place (settling after a stop, or shifting his feet) takes
   /// this long and lifts the foot this far, as a fraction of height.
   static const double stepSeconds = 0.2, stepLift = 0.035;
-
-  /// Shifts to another standing stance: the feet step there one at a time.
-  void shiftStance() => _stance = (_stance + 1) % _stances.length;
 
   /// Whether a foot is stepping in place right now.
   bool get stepping => _feet.any((foot) => foot.stepping);
@@ -138,10 +128,7 @@ class FootPlacement {
     // so the legs drive the body into it instead of stepping in under it.
     final double land = reach - (bracing ? height * 0.04 : 0);
     double idleXOf(int i) =>
-        root.x +
-        (i == 0 ? _stances[_stance].$1 : _stances[_stance].$2) *
-            height *
-            facing;
+        root.x + (i == 0 ? idleFront : idleBack) * height * facing;
     if (moving) {
       for (final foot in _feet) {
         foot.stepping = false;
@@ -157,7 +144,9 @@ class FootPlacement {
         // Compared with where the foot can actually stand: at a lip its
         // usual spot may be over the drop.
         final double idleX = idleXOf(i);
-        if ((foot.spotFor - idleX).abs() > 0.01) {
+        // spotFor starts as NaN, and NaN compares false: test for it, or
+        // the spot is never found and the feet never settle after a stop.
+        if (foot.spotFor.isNaN || (foot.spotFor - idleX).abs() > 0.01) {
           foot.spotFor = idleX;
           foot.spotX = _findSpot(world, body, idleX, soleY, height).$1;
         }

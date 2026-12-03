@@ -44,10 +44,13 @@ flutter:
     - assets/images/exits/
     - assets/images/ui/
     - assets/images/weapons/
+    - assets/images/creatures/
     - assets/images/dressing/
     - assets/images/home/
     - assets/images/white_trees/
-    - assets/brand/
+    # Only the wordmark the startup intro shows; the other brand files are
+    # icon/splash sources for tools/make_brand.py, not game assets.
+    - assets/brand/wordmark_transparent.png
     - assets/audio/sfx/
     - assets/audio/loops/
     - assets/audio/music/

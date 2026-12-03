@@ -34,8 +34,6 @@ class CombatKit {
   bool hasSword, hasShuriken;
   int stars = 0;
 
-  bool get hasAny => hasSword || hasShuriken;
-
   void refill() => stars = hasShuriken ? maxStars : 0;
 
   bool spendStar() {

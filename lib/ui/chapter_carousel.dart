@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../chapters/campaign_catalog.dart';
+import '../config/palette.dart';
 import 'settings_panel.dart';
 
 /// Five visible cards from the forty-chapter campaign. Locked chapters can be
@@ -17,9 +18,13 @@ class ChapterCarousel extends StatefulWidget {
     required this.onBack,
     required this.onPlay,
     this.currentIndex,
+    this.stars,
   });
 
   final int reached;
+
+  /// The best stars earned in a chapter (0 if never finished).
+  final int Function(int index)? stars;
   final int initialIndex;
   final int? currentIndex;
   final VoidCallback onBack;
@@ -169,6 +174,11 @@ class _ChapterCarouselState extends State<ChapterCarousel> {
                                         selected: offset == 0,
                                         locked:
                                             selected + offset > widget.reached,
+                                        stars:
+                                            widget.stars?.call(
+                                              selected + offset,
+                                            ) ??
+                                            0,
                                         onTap: () =>
                                             setState(() => selected += offset),
                                       ),
@@ -258,8 +268,10 @@ class _ChapterCard extends StatelessWidget {
     required this.selected,
     required this.locked,
     required this.onTap,
+    this.stars = 0,
   });
   final int index;
+  final int stars;
   final bool selected, locked;
   final VoidCallback onTap;
 
@@ -299,7 +311,8 @@ class _ChapterCard extends StatelessWidget {
                   sigmaY: locked ? 5 : 0,
                 ),
                 child: Image.asset(
-                  'assets/images/chapter_cards/${CampaignCatalog.ids[index]}.webp',
+                  'assets/images/chapter_cards/'
+                  '${CampaignCatalog.artId(CampaignCatalog.ids[index])}.webp',
                   fit: BoxFit.cover,
                   filterQuality: FilterQuality.medium,
                 ),
@@ -323,6 +336,31 @@ class _ChapterCard extends StatelessWidget {
                   ),
                 ),
               ],
+              if (!locked && stars > 0)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: selected ? 46 : 38,
+                  child: Row(
+                    key: ValueKey('chapter-stars-$index'),
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < 3; i++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Icon(
+                            i < stars
+                                ? Icons.star_rounded
+                                : Icons.star_border_rounded,
+                            size: selected ? 18 : 14,
+                            color: i < stars
+                                ? Palette.lampAmber
+                                : Colors.white.withValues(alpha: .4),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               Positioned(
                 left: 8,
                 right: 8,

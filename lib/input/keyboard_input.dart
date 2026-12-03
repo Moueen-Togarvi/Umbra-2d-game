@@ -67,6 +67,23 @@ class KeyboardInput extends Component with KeyboardHandler {
     LogicalKeyboardKey.shiftRight,
   };
 
+  static final Set<LogicalKeyboardKey> _otherKeys = {
+    LogicalKeyboardKey.escape,
+    LogicalKeyboardKey.keyR,
+    LogicalKeyboardKey.keyM,
+  };
+
+  static bool _isGameKey(LogicalKeyboardKey key) =>
+      _leftKeys.contains(key) ||
+      _rightKeys.contains(key) ||
+      _jumpKeys.contains(key) ||
+      _actionKeys.contains(key) ||
+      _downKeys.contains(key) ||
+      _attackKeys.contains(key) ||
+      _throwKeys.contains(key) ||
+      _dashKeys.contains(key) ||
+      _otherKeys.contains(key);
+
   @override
   bool onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
     // Horizontal movement is read from the full set of currently-held keys
@@ -101,6 +118,9 @@ class KeyboardInput extends Component with KeyboardHandler {
       _intent.requestDash();
     }
     if (event is KeyDownEvent) {
+      // Only the game's own keys mean a keyboard player: a phone's volume
+      // buttons arrive as key presses too.
+      if (_isGameKey(event.logicalKey)) _intent.noteKeyboard();
       onActivity?.call();
       switch (event.logicalKey) {
         case LogicalKeyboardKey.keyR:

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../chapters/campaign_catalog.dart';
+import '../platform/cloud_save.dart';
 
 /// One atomic, versioned record. Checkpoints restore authored safe states.
 class ProgressStore {
@@ -33,6 +34,15 @@ class ProgressStore {
   List<String?> equippedWeapons;
   int activeWeaponSlot;
   Set<int> weaponPickups;
+
+  /// This run through the current chapter, kept with its checkpoint so
+  /// Continue carries it on: fireflies taken, deaths, seconds played.
+  Set<int> runFireflies = {};
+  int runDeaths = 0;
+  double runSeconds = 0;
+
+  /// The best stars (1–3) earned in each chapter, by chapter id.
+  Map<String, int> stars = {};
   Future<void> _pending = Future.value();
   int get reached => _reached;
   int get current => _current;
@@ -99,6 +109,7 @@ class ProgressStore {
                       }
                     : migratedPickups,
               );
+              store._readRun(data);
               if (version == 2) await store._save();
               return store;
             }
@@ -126,6 +137,45 @@ class ProgressStore {
     }
   }
 
+  void _readRun(Map<String, dynamic> data) {
+    final run = data['run'];
+    if (run is Map && run['chapter'] == CampaignCatalog.ids[_current]) {
+      final fireflies = run['fireflies'];
+      runFireflies = {
+        if (fireflies is List)
+          for (final value in fireflies)
+            if (value is num) value.toInt(),
+      };
+      runDeaths = (run['deaths'] as num?)?.toInt() ?? 0;
+      runSeconds = (run['seconds'] as num?)?.toDouble() ?? 0;
+    }
+    final best = data['stars'];
+    if (best is Map) {
+      stars = {
+        for (final entry in best.entries)
+          if (entry.key is String && entry.value is num)
+            entry.key as String: (entry.value as num).toInt().clamp(1, 3),
+      };
+    }
+  }
+
+  void _resetRun() {
+    runFireflies = {};
+    runDeaths = 0;
+    runSeconds = 0;
+  }
+
+  /// The best stars for chapter [index] so far, 0 if never finished.
+  int starsFor(int index) => stars[CampaignCatalog.ids[index]] ?? 0;
+
+  /// Keeps [earned] for chapter [index] if it beats the best so far.
+  Future<void> recordStars(int index, int earned) {
+    final id = CampaignCatalog.ids[index];
+    if (earned <= (stars[id] ?? 0)) return Future.value();
+    stars[id] = earned.clamp(1, 3);
+    return _save();
+  }
+
   Future<void> _save() {
     final value = jsonEncode({
       'version': 3,
@@ -136,6 +186,13 @@ class ProgressStore {
       'equipped': equippedWeapons,
       'activeWeaponSlot': activeWeaponSlot,
       'pickups': weaponPickups.toList()..sort(),
+      'run': {
+        'chapter': CampaignCatalog.ids[_current],
+        'fireflies': runFireflies.toList()..sort(),
+        'deaths': runDeaths,
+        'seconds': runSeconds,
+      },
+      'stars': stars,
     });
     _pending = _pending.then((_) async {
       if (_prefs == null) return;
@@ -146,6 +203,7 @@ class ProgressStore {
           }
           saveFailed = false;
           await _prefs.setString(backupKey, value);
+          CloudSave.schedule();
           return;
         } catch (_) {
           saveFailed = true;
@@ -168,7 +226,10 @@ class ProgressStore {
 
   Future<void> enter(int index, {bool resume = false}) {
     if (index < 0 || index >= CampaignCatalog.ids.length) return Future.value();
-    if (!resume || _current != index) checkpoint = null;
+    if (!resume || _current != index) {
+      checkpoint = null;
+      _resetRun();
+    }
     _current = index;
     if (index > _reached) _reached = index;
     return _save();

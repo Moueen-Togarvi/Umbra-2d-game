@@ -23,7 +23,7 @@ class AmbientAudio {
   final bool outputEnabled;
 
   /// All sound on (the speaker setting).
-  bool get enabled => settings.soundOn;
+  bool get enabled => settings.soundOn && !settings.platformMuted;
   bool _wasEnabled = true;
   bool _paused = false, _loading = false, _ready = false, _disposed = false;
 
@@ -130,7 +130,9 @@ class AmbientAudio {
 
   /// How loud the music is: none with music or all sound off.
   double get _musicGain =>
-      enabled && !_paused && settings.musicOn ? settings.music : 0;
+      enabled && !_paused && settings.musicOn && !settings.platformMuted
+      ? settings.music
+      : 0;
 
   double _gainOf(_Loop loop) => loop.isMusic ? _musicGain : _gain;
 

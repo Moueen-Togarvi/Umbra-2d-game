@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../config/game_config.dart';
 import '../config/game_settings.dart';
 import '../config/palette.dart';
 import '../input/touch_controls.dart';
@@ -217,20 +216,10 @@ class _ControlLayoutEditorState extends State<_ControlLayoutEditor> {
     );
   }
 
-  double _diameter(String id, Size size) {
-    final base = switch (id) {
-      'pause' => 46.0,
-      'attack' =>
-        GameConfig.controlButtonDiameterPx *
-            widget.settings.controlsScale *
-            1.12,
-      _ =>
-        GameConfig.controlButtonDiameterPx *
-            widget.settings.controlsScale *
-            (id.startsWith('climb') ? .78 : 1),
-    };
-    return base * size.width / _viewport.width;
-  }
+  double _diameter(String id, Size size) =>
+      TouchControls.diameterOf(id, widget.settings.controlsScale) *
+      size.width /
+      _viewport.width;
 
   Set<String> _overlaps(Size size) {
     final positions = {..._defaults(size), ..._positions};

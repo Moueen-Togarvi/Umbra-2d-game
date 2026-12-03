@@ -20,3 +20,7 @@ secrets.json
 # Python bytecode from tools/
 __pycache__/
 *.pyc
+
+# Packaged web builds and golden-test failure images: generated, not source.
+dist/
+test/failures/

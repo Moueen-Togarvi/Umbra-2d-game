@@ -103,8 +103,8 @@ void main() {
     expect(game.intent.consumeThrowRequest(), isTrue);
     buttons[dash].onPressed!();
     expect(game.intent.consumeDashRequest(), isTrue);
-    // Grab shows only beside a crate.
-    expect(buttons[grab].containsLocalPoint(buttons[grab].size / 2), isFalse);
+    // Every play button shows at all times during play (2026-11-27).
+    expect(buttons[grab].containsLocalPoint(buttons[grab].size / 2), isTrue);
   });
 
   testWidgets('pause opens controls and resume returns to play', (
@@ -117,7 +117,7 @@ void main() {
     await tester.pump();
     await tap.up();
     expect(game.isGameplayPaused, isTrue);
-    expect(find.text('PAUSED'), findsOneWidget);
+    expect(find.text('UMBRA · PAUSED'), findsOneWidget);
     await tester.tap(find.text('RESUME'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(game.isGameplayPaused, isFalse);
@@ -179,12 +179,14 @@ void main() {
     expect(moved[jump].absoluteCenter.y, closeTo(288, 1));
   });
 
-  testWidgets('climb buttons only appear while holding a rope', (tester) async {
+  testWidgets('climb buttons show at all times and climb a held rope', (
+    tester,
+  ) async {
     final (game, player, buttons) = await boot(tester);
     for (final climb in [climbUp, climbDown]) {
       expect(
         buttons[climb].containsLocalPoint(buttons[climb].size / 2),
-        isFalse,
+        isTrue,
       );
     }
     final rope = game.world.descendants().whereType<SwingRope>().single;
@@ -234,9 +236,17 @@ void main() {
     for (final button in buttons.take(5)) {
       expect(button.toRect().center.dy, greaterThan(viewport.y / 2));
     }
+    // Round buttons on an arc: their discs, not their square bounds, must
+    // keep apart.
     for (var a = 0; a < buttons.length; a++) {
       for (var b = a + 1; b < buttons.length; b++) {
-        expect(buttons[a].toRect().overlaps(buttons[b].toRect()), isFalse);
+        final gap =
+            (buttons[a].absoluteCenter - buttons[b].absoluteCenter).length;
+        expect(
+          gap,
+          greaterThanOrEqualTo((buttons[a].size.x + buttons[b].size.x) / 2),
+          reason: 'buttons $a and $b overlap',
+        );
       }
     }
 

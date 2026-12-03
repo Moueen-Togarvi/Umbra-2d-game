@@ -40,9 +40,7 @@ class SceneryProp extends Component implements BackdropDrawable {
     double? sourceBottom,
     super.priority,
   }) : assert(sourceBottom == null || (sourceBottom > 0 && sourceBottom <= 1)),
-       sourceBottom =
-           sourceBottom ??
-           (image.startsWith('part1/ch2_giant_tree_a') ? 0.84 : 1),
+       sourceBottom = sourceBottom ?? _crops[image] ?? 1,
        fog = fog ?? defaultFog(depth);
 
   /// The image's name under `assets/images/`, e.g. `part1/ch1_cottage.png`.
@@ -65,6 +63,13 @@ class SceneryProp extends Component implements BackdropDrawable {
   /// Fraction of the existing asset retained from its top. The root-heavy
   /// giant tree gets one shared crop wherever it appears in the campaign.
   final double sourceBottom;
+
+  /// Art whose bottom rows are only loose roots: cut there, so its solid
+  /// base meets the ground with no light under it.
+  static const Map<String, double> _crops = {
+    'part1/ch2_giant_tree_a.png': 0.84,
+    'part1/ch2_giant_tree_a_far.png': 0.84,
+  };
 
   /// How much fog a thing at [depth] stands behind.
   static double defaultFog(double depth) {

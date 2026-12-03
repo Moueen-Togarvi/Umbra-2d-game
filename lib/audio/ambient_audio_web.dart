@@ -10,7 +10,7 @@ class AmbientAudio {
   AmbientAudio({required this.settings, required this.outputEnabled});
   final GameSettings settings;
   final bool outputEnabled;
-  bool get enabled => settings.soundOn;
+  bool get enabled => settings.soundOn && !settings.platformMuted;
   bool _paused = false, _disposed = false;
   web.AudioContext? _context;
   final _random = math.Random();
@@ -64,7 +64,7 @@ class AmbientAudio {
       final gain = !enabled || _paused
           ? 0.0
           : isMusic
-          ? (settings.musicOn ? settings.music : 0.0)
+          ? (settings.musicOn && !settings.platformMuted ? settings.music : 0.0)
           : settings.ambience * .36;
       track.update(dt, gain, enabled && !_paused);
     }

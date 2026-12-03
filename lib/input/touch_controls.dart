@@ -50,6 +50,20 @@ class TouchControls {
     'pause',
   ];
 
+  /// Each button's size: Jump is the big one under the resting thumb, Slash
+  /// beside it, the rest smaller around them.
+  static double diameterOf(String id, double scale) {
+    final d = GameConfig.controlButtonDiameterPx * scale;
+    return switch (id) {
+      'jump' => d * 1.25,
+      'attack' || 'left' || 'right' => d,
+      'throw' || 'dash' || 'grab' => d * .82,
+      'sit' => d * .72,
+      'climbUp' || 'climbDown' => d * .78,
+      _ => 46.0,
+    };
+  }
+
   static Map<String, Offset> defaultLayout({
     required Size viewport,
     required double scale,
@@ -59,8 +73,25 @@ class TouchControls {
     const gap = GameConfig.controlGapPx;
     final diameter = GameConfig.controlButtonDiameterPx * scale;
     const small = 46.0;
-    final climb = diameter * .78;
-    final attack = diameter * 1.12;
+    final climb = diameterOf('climbUp', scale);
+    double r(String id) => diameterOf(id, scale) / 2;
+    // The right hand's buttons fan out from Jump in the corner, along the
+    // arc the thumb sweeps: Slash to its left, Dash and Throw above.
+    final jump = Offset(
+      viewport.width - edge - r('jump'),
+      viewport.height - edge - r('jump'),
+    );
+    Offset around(String id, double degrees, {double spare = 18}) {
+      final reach = r('jump') + r(id) + spare;
+      final a = degrees * math.pi / 180;
+      return jump + Offset(math.cos(a) * reach, -math.sin(a) * reach);
+    }
+
+    final slash = around('attack', 185);
+    final sit = Offset(
+      slash.dx - r('attack') - r('sit') - gap,
+      viewport.height - edge - r('sit'),
+    );
     final positions = <String, Offset>{
       'left': Offset(
         edge + diameter / 2,
@@ -70,31 +101,12 @@ class TouchControls {
         edge + diameter + gap + diameter / 2,
         viewport.height - edge - diameter / 2,
       ),
-      'jump': Offset(
-        viewport.width - edge - diameter / 2,
-        viewport.height - edge - attack - gap - diameter / 2,
-      ),
-      'sit': Offset(
-        viewport.width - edge - attack - gap - diameter / 2,
-        viewport.height - edge - attack / 2,
-      ),
-      'attack': Offset(
-        viewport.width - edge - attack / 2,
-        viewport.height - edge - attack / 2,
-      ),
-      // Dash diagonally inside jump; throw above jump; grab inside sit.
-      'dash': Offset(
-        viewport.width - edge - attack - gap - diameter / 2,
-        viewport.height - edge - attack - gap - diameter / 2,
-      ),
-      'throw': Offset(
-        viewport.width - edge - diameter / 2,
-        viewport.height - edge - attack - 2 * gap - diameter * 1.5,
-      ),
-      'grab': Offset(
-        viewport.width - edge - attack - 2 * gap - diameter * 1.5,
-        viewport.height - edge - attack / 2,
-      ),
+      'jump': jump,
+      'attack': slash,
+      'dash': around('dash', 135),
+      'throw': around('throw', 80),
+      'sit': sit,
+      'grab': Offset(sit.dx, sit.dy - r('sit') - r('grab') - gap),
       'climbUp': Offset(
         edge + diameter / 2,
         viewport.height - edge - diameter - gap - climb / 2,
@@ -128,6 +140,7 @@ class TouchControls {
     this.onPause,
     bool Function()? hasSword,
     bool Function()? hasShuriken,
+    bool Function()? threatNear,
     this.stars,
     this.attackReadiness,
     this.dashReadiness,
@@ -140,6 +153,7 @@ class TouchControls {
        _onRope = onRope ?? (() => false),
        _hasSword = hasSword ?? (() => true),
        _hasShuriken = hasShuriken ?? (() => true),
+       _threatNear = threatNear ?? (() => true),
        _nearCrate = nearCrate ?? (() => false),
        _prompt = prompt ?? (() => null),
        _hidden = hidden ?? (() => false);
@@ -150,6 +164,10 @@ class TouchControls {
 
   final PlayerIntent _intent;
   final bool Function() _debugVisible;
+
+  // Every play button now shows at all times during play (the user asked
+  // for that, 2026-11-27); these are kept so callers need not change.
+  // ignore: unused_field
   final bool Function() _onRope;
 
   /// While true (a title screen, a cutscene, a chapter card) the play
@@ -160,7 +178,13 @@ class TouchControls {
   final bool debugTools;
   final GameSettings settings;
   final VoidCallback? onPause;
+  // ignore: unused_field
   final bool Function() _hasSword, _hasShuriken, _nearCrate;
+
+  /// Something to fight is close (kept for callers; every button now shows
+  /// whenever it is unlocked, on every device).
+  // ignore: unused_field
+  final bool Function() _threatNear;
 
   /// The button a lesson is pointing at, by layout id, or null.
   final String? Function() _prompt;
@@ -182,11 +206,8 @@ class TouchControls {
   /// sit first, then climb up and down, then pause, then the
   /// development buttons when [debugTools] is set.
   List<HudButtonComponent> buildButtons(Vector2 viewportSize) {
-    final double diameter =
-        GameConfig.controlButtonDiameterPx * settings.controlsScale;
     const double small = 46;
-    final double climb = diameter * 0.78;
-    final double attack = diameter * 1.12;
+    double size(String id) => diameterOf(id, settings.controlsScale);
     final viewport = Size(viewportSize.x, viewportSize.y);
     final positions = {
       ...defaultLayout(
@@ -225,11 +246,12 @@ class TouchControls {
         onRelease: () => _setHoldingRight(false),
       ),
 
-      // Jump — bottom-right, under the other thumb.
+      // Jump: the big one in the corner, where the right thumb rests.
       //
       // Position is stored relative to the viewport so custom layouts scale.
       _controlButton(
         glyph: _Glyph.jump,
+        diameter: size('jump'),
         position: at('jump'),
         onPress: () {
           _intent.setTouchState(jump: true);
@@ -239,21 +261,20 @@ class TouchControls {
       ),
 
       // Sit. Held still he sits down; held with a walk button he crouches
-      // and creeps. It moves into the former action button's inner position,
-      // keeping the two useful right-thumb actions grouped together.
+      // and creeps. Small, inside the arc: used least of the right hand's.
       _controlButton(
         glyph: _Glyph.sit,
+        diameter: size('sit'),
         position: at('sit'),
         onPress: () => _intent.setTouchState(sit: true),
         onRelease: () => _intent.setTouchState(sit: false),
       ),
 
-      // Slash: the largest, in the corner under the thumb.
+      // Slash: beside Jump, one roll of the thumb to the left.
       _controlButton(
         id: 'attack',
         glyph: _Glyph.attack,
-        diameter: attack,
-        visible: _hasSword,
+        diameter: size('attack'),
         position: at('attack'),
         progress: attackReadiness,
         onPress: () {
@@ -266,7 +287,7 @@ class TouchControls {
       _controlButton(
         id: 'throw',
         glyph: _Glyph.throwStar,
-        visible: _hasShuriken,
+        diameter: size('throw'),
         position: at('throw'),
         count: stars,
         onPress: _intent.requestThrow,
@@ -276,7 +297,7 @@ class TouchControls {
       _controlButton(
         id: 'dash',
         glyph: _Glyph.dash,
-        visible: _hasSword,
+        diameter: size('dash'),
         position: at('dash'),
         progress: dashReadiness,
         onPress: _intent.requestDash,
@@ -288,7 +309,7 @@ class TouchControls {
       _controlButton(
         id: 'grab',
         glyph: _Glyph.grab,
-        visible: _nearCrate,
+        diameter: size('grab'),
         position: at('grab'),
         onPress: () => _intent.setTouchState(interact: true),
         onRelease: () => _intent.setTouchState(interact: false),
@@ -298,16 +319,14 @@ class TouchControls {
       // walk buttons.
       _controlButton(
         glyph: _Glyph.up,
-        diameter: climb,
-        visible: _onRope,
+        diameter: size('climbUp'),
         position: at('climbUp'),
         onPress: () => _intent.setTouchState(up: true),
         onRelease: () => _intent.setTouchState(up: false),
       ),
       _controlButton(
         glyph: _Glyph.down,
-        diameter: climb,
-        visible: _onRope,
+        diameter: size('climbUp'),
         position: at('climbDown'),
         onPress: () => _intent.setTouchState(down: true),
         onRelease: () => _intent.setTouchState(down: false),
@@ -373,9 +392,14 @@ class TouchControls {
       diameter ?? GameConfig.controlButtonDiameterPx * settings.controlsScale,
     );
     final bool Function() shown = visible ?? (() => true);
+    // On a desktop nobody has touched, only Pause stays: the keyboard moves
+    // him, and a mouse player still needs a way into the menu.
+    final bool Function() wanted = glyph == _Glyph.pause
+        ? shown
+        : () => !_intent.hidesTouchButtons && shown();
     return _VisibilityButton(
       // The development buttons stay usable in a cutscene.
-      visible: label != null ? shown : () => !_hidden() && shown(),
+      visible: label != null ? shown : () => !_hidden() && wanted(),
       size: size,
       position: position,
       anchor: Anchor.center,
@@ -459,7 +483,19 @@ class TouchControls {
   }
 }
 
-enum _Glyph { left, right, jump, sit, attack, throwStar, dash, grab, up, down, pause }
+enum _Glyph {
+  left,
+  right,
+  jump,
+  sit,
+  attack,
+  throwStar,
+  dash,
+  grab,
+  up,
+  down,
+  pause,
+}
 
 /// A hidden development action neither draws nor receives a stray tap.
 class _VisibilityButton extends HudButtonComponent {
@@ -510,8 +546,6 @@ class _ControlFace extends PositionComponent {
   double _clock = 0;
   final String? label;
   TextPainter? _labelPainter;
-  TextPainter? _actionPainter;
-  double? _actionAlpha;
 
   /// Whether to draw the held-down state.
   final bool isPressed;
@@ -534,7 +568,7 @@ class _ControlFace extends PositionComponent {
   };
 
   /// How much of the button the icon fills.
-  static const double _iconFill = 0.86;
+  static const double _iconFill = 0.56;
 
   static final Paint _fill = Paint();
   static final Paint _ring = Paint()
@@ -542,9 +576,6 @@ class _ControlFace extends PositionComponent {
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.2;
   final Paint _icon = Paint()..filterQuality = FilterQuality.medium;
-  final Paint _shade = Paint()
-    ..filterQuality = FilterQuality.medium
-    ..imageFilter = ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5);
   static final Paint _glyphPaint = Paint()..color = Palette.controlGlyph;
   static final Paint _strokeGlyph = Paint()
     ..color = Palette.controlGlyph
@@ -562,7 +593,8 @@ class _ControlFace extends PositionComponent {
   void render(Canvas canvas) {
     final radius = size.x / 2;
     final center = Offset(radius, radius);
-    final alpha = isPressed ? 1.0 : opacity();
+    // The setting dims the controls, but never so far that they vanish.
+    final alpha = isPressed ? 1.0 : .45 + .55 * opacity();
     if (label != null) {
       _fill.color = isPressed ? Palette.controlPressed : Palette.control;
       _fill.color = _fill.color.withValues(alpha: _fill.color.a * alpha);
@@ -588,47 +620,46 @@ class _ControlFace extends PositionComponent {
       );
       return;
     }
-    final labeled =
-        glyph == _Glyph.jump ||
-        glyph == _Glyph.sit ||
-        glyph == _Glyph.attack ||
-        glyph == _Glyph.throwStar ||
-        glyph == _Glyph.dash ||
-        glyph == _Glyph.grab;
+    // Every play button is a disc of dark glass with a clear pale rim and a
+    // bright icon: it reads on bright fog and on black ground alike. Slash,
+    // the blade, carries the one warm colour.
+    final accent = glyph == _Glyph.attack;
+    final rim = accent ? Palette.lampAmber : Palette.controlRim;
     if (prompted?.call() ?? false) {
       // Two rings breathing outwards from the button.
       for (final phase in const [0.0, .5]) {
         final t = (_clock * .9 + phase) % 1;
         _ring
-          ..strokeWidth = 2.2 * (1 - t)
-          ..color = Palette.controlGlyph.withValues(alpha: .9 * (1 - t));
+          ..strokeWidth = 2.4 * (1 - t)
+          ..color = rim.withValues(alpha: .95 * (1 - t));
         canvas.drawCircle(center, radius * (1 + .45 * t), _ring);
       }
-      _ring.strokeWidth = 1.2;
     }
-    if (labeled) {
-      final fill = isPressed ? Palette.controlPressed : Palette.control;
-      _fill.color = fill.withValues(alpha: fill.a * alpha);
-      _ring.color = Palette.controlRing.withValues(
-        alpha: Palette.controlRing.a * alpha,
-      );
-      canvas
-        ..drawCircle(center, radius - 1, _fill)
-        ..drawCircle(center, radius - 1, _ring);
-      if (progress != null) {
-        final ready = progress!().clamp(0.0, 1.0);
+    _fill.color =
+        (isPressed ? Palette.controlGlassPressed : Palette.controlGlass)
+            .withValues(alpha: (isPressed ? .6 : .34) * alpha);
+    canvas.drawCircle(center, radius - 1, _fill);
+    _ring
+      ..strokeWidth = accent ? 2.2 : 1.6
+      ..color = rim.withValues(alpha: (accent ? .9 : .55) * alpha);
+    canvas.drawCircle(center, radius - 1.5, _ring);
+    if (progress != null) {
+      final ready = progress!().clamp(0.0, 1.0);
+      if (ready < 1) {
+        // Recovering: the rim refills in amber, clockwise from the top.
+        _ring
+          ..strokeWidth = 3
+          ..color = Palette.lampAmber.withValues(alpha: alpha);
         canvas.drawArc(
-          Rect.fromCircle(center: center, radius: radius - 3),
+          Rect.fromCircle(center: center, radius: radius - 1.5),
           -math.pi / 2,
           math.pi * 2 * ready,
           false,
-          _ring
-            ..strokeWidth = 3
-            ..color = Palette.controlGlyph.withValues(alpha: alpha),
+          _ring,
         );
-        _ring.strokeWidth = 1.2;
       }
     }
+    _ring.strokeWidth = 1.2;
     // Held, the icon sinks a little under the thumb.
     canvas.save();
     if (isPressed) {
@@ -642,69 +673,28 @@ class _ControlFace extends PositionComponent {
       _drawIcon(
         canvas,
         Flame.images.fromCache(name),
-        labeled ? center.translate(0, -radius * .13) : center,
+        center,
         radius,
         alpha,
-        fill: labeled ? .59 : _iconFill,
+        fill: _iconFill,
       );
     } else {
-      // The shadow first: the same shape, dark and a little below.
       _glyphPaint
-        ..color = Palette.controlShadow.withValues(alpha: 0.5 * alpha)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
-      _strokeGlyph
-        ..color = _glyphPaint.color
-        ..maskFilter = _glyphPaint.maskFilter;
-      _drawGlyph(canvas, center + const Offset(1.5, 2.5), radius);
-      _glyphPaint
-        ..color = Palette.controlGlyph.withValues(alpha: alpha)
+        ..color = Palette.controlIcon.withValues(alpha: alpha)
         ..maskFilter = null;
       _strokeGlyph
         ..color = _glyphPaint.color
         ..maskFilter = null;
       _drawGlyph(canvas, center, radius);
     }
-    if (labeled) {
-      final double actionAlpha = Palette.controlGlyph.a * alpha;
-      if (_actionPainter == null || _actionAlpha != actionAlpha) {
-        _actionAlpha = actionAlpha;
-        _actionPainter = TextPainter(
-          text: TextSpan(
-            text: switch (glyph) {
-              _Glyph.jump => 'JUMP',
-              _Glyph.sit => 'SIT',
-              _Glyph.attack => 'SLASH',
-              _Glyph.throwStar => 'THROW',
-              _Glyph.dash => 'DASH',
-              _Glyph.grab => 'GRAB',
-              _ => '',
-            },
-            style: TextStyle(
-              fontFamily: 'Roboto',
-              fontWeight: FontWeight.w700,
-              color: Palette.controlGlyph.withValues(alpha: actionAlpha),
-              fontSize: 11,
-              letterSpacing: 1,
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-      }
-      final painter = _actionPainter!;
-      painter.paint(
-        canvas,
-        Offset(center.dx - painter.width / 2, center.dy + radius * .58),
-      );
-    }
     final left = count?.call();
     if (left != null) {
-      // One small mark per star left, along the top of the button.
+      // One small mark per star left, along the bottom of the rim.
       for (var i = 0; i < 3; i++) {
-        final at = center + Offset((i - 1) * radius * .26, -radius * .74);
-        _glyphPaint.color = Palette.controlGlyph.withValues(
-          alpha: alpha * (i < left ? 1 : .25),
-        );
-        canvas.drawCircle(at, radius * .07, _glyphPaint);
+        final at = center + Offset((i - 1) * radius * .24, radius * .7);
+        _glyphPaint.color = (i < left ? Palette.lampAmber : Palette.controlIcon)
+            .withValues(alpha: alpha * (i < left ? 1 : .3));
+        canvas.drawCircle(at, radius * .075, _glyphPaint);
       }
     }
     canvas.restore();
@@ -745,18 +735,8 @@ class _ControlFace extends PositionComponent {
         ..scale(-1, 1)
         ..translate(-center.dx, 0);
     }
-    _shade.colorFilter = ColorFilter.mode(
-      Palette.controlShadow.withValues(alpha: 0.5 * alpha),
-      BlendMode.srcIn,
-    );
-    canvas.drawImageRect(
-      image,
-      source,
-      target.shift(const Offset(1.5, 2.5)),
-      _shade,
-    );
     _icon.colorFilter = ColorFilter.mode(
-      Palette.controlGlyph.withValues(alpha: alpha),
+      Palette.controlIcon.withValues(alpha: alpha),
       BlendMode.srcIn,
     );
     canvas.drawImageRect(image, source, target, _icon);

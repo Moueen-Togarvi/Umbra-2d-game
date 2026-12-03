@@ -71,6 +71,35 @@ class PlayerIntent {
     if (!_scripted) _interactionEdge(wasInteracting);
   }
 
+  /// Whether the last thing used was a keyboard (true) or the screen and
+  /// mouse (false). A PC player gets key names in the hints and no touch
+  /// buttons on the screen.
+  bool keyboardUsed = false;
+
+  /// A finger has touched the screen this run: it is a phone or tablet, and
+  /// the touch buttons stay whatever keys arrive (a phone's volume buttons
+  /// reach the page as key presses).
+  bool touchDevice = false;
+
+  /// The platform says this is a desktop computer (CrazyGames' device
+  /// detection): the play buttons stay hidden and the hints name keys, even
+  /// before a key is pressed, until a finger touches the screen.
+  bool desktopDevice = false;
+
+  /// Key names in the hints and no touch buttons: a keyboard is in use (or
+  /// the platform says this is a desktop) and this is not a touch device.
+  bool get preferKeyboard => (keyboardUsed || desktopDevice) && !touchDevice;
+
+  /// The on-screen play buttons are not wanted: a desktop that has not been
+  /// touched.
+  bool get hidesTouchButtons => desktopDevice && !touchDevice;
+
+  void noteKeyboard() => keyboardUsed = true;
+  void noteScreenInput({bool touch = false}) {
+    keyboardUsed = false;
+    if (touch) touchDevice = true;
+  }
+
   void setTouchState({
     double? axis,
     bool? jump,

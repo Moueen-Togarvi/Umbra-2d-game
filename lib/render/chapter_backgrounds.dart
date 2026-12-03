@@ -1,3 +1,5 @@
+import 'dart:ui' show ColorFilter;
+
 import '../chapters/campaign_catalog.dart';
 
 /// Four painted locations per chapter, timed to the actual story geography.
@@ -13,7 +15,21 @@ class ChapterBackground {
   final int number;
   final List<BackgroundArea> areas;
   String get asset =>
-      'assets/images/backgrounds/${CampaignCatalog.ids[number - 1]}.webp';
+      'assets/images/backgrounds/'
+      '${CampaignCatalog.artId(CampaignCatalog.ids[number - 1])}.webp';
+
+  /// Colour grade laid over the painting. Every chapter takes the main
+  /// menu's pale, cool blue-grey mist
+  /// (assets/images/ui/menu_background_chase.png): each channel tinted cool,
+  /// then a tenth mixed toward pale blue fog.
+  ColorFilter? get grade => menuMist;
+
+  static const ColorFilter menuMist = ColorFilter.matrix(<double>[
+    0.837, 0, 0, 0, 20.5, //
+    0, 0.882, 0, 0, 22.9, //
+    0, 0, 0.936, 0, 30.8, //
+    0, 0, 0, 1, 0,
+  ]);
 
   /// Crossfade over eight metres, driven by position (also works backwards).
   /// Outside a transition just one opaque panel is drawn.

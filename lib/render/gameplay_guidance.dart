@@ -7,6 +7,7 @@ import '../combat/combat_target.dart';
 import '../combat/weapons.dart';
 import '../config/game_config.dart';
 import '../config/game_settings.dart';
+import '../config/palette.dart';
 import '../entities/hazard.dart';
 import '../entities/castle_traps.dart';
 import '../entities/physics_props.dart';
@@ -18,9 +19,11 @@ import '../world/stage.dart';
 
 /// Quiet, contextual guidance shared by every chapter.
 ///
-/// It teaches actions by observing successful play, then retires permanently.
-/// After that it only appears for nearby danger, usable objects, checkpoints,
-/// or when the player has made no progress for a while.
+/// Words are a last resort, as in a silent film: a lesson's text appears only
+/// once he has stood without working it out for a few seconds, and the hints
+/// for crates and ropes only after a longer wait. Danger and checkpoints have
+/// no words at all (a ring and a sound mark danger). Lessons retire for good
+/// once learnt.
 class GameplayGuidance extends Component {
   GameplayGuidance({
     required this.camera,
@@ -67,6 +70,32 @@ class GameplayGuidance extends Component {
     'JUMP INTO THE ROPE TO CATCH IT',
   ];
 
+  /// Seconds he stands still before a lesson's words show, and before a
+  /// crate or rope he is beside is named.
+  static const double lessonWaitSeconds = 5;
+  static const double usableWaitSeconds = 8;
+
+  /// The same lessons, named for a keyboard when the player uses one.
+  static const keyboardMessages = [
+    'A  D   or   LEFT  RIGHT   to walk',
+    'SPACE   to jump the log',
+    'S   or   DOWN   to crouch',
+    'WALK INTO THE CART TO PUSH IT',
+    'SPACE   to jump and catch the rope',
+  ];
+
+  String _lessonLine() => intent.preferKeyboard
+      ? keyboardMessages[_tutorial]
+      : tutorialMessages[_tutorial];
+
+  /// The key a fight prompt points at, named, when a keyboard is in use.
+  static String? keyForPrompt(String? id) => switch (id) {
+    'attack' => 'J   ·   Slash',
+    'throw' => 'K   ·   Throw a star',
+    'dash' => 'L   ·   Dash',
+    _ => null,
+  };
+
   void checkpointReached() {
     _checkpoint = 2.2;
   }
@@ -110,14 +139,14 @@ class GameplayGuidance extends Component {
         chapterIndex() == 0) {
       _advanceTutorial(boy, place);
       if (_tutorial < tutorialMessages.length) {
-        _show(tutorialMessages[_tutorial]);
+        if (_idle > lessonWaitSeconds) {
+          _show(_lessonLine());
+        } else if (_visible <= 0) {
+          _message = '';
+          _target = null;
+        }
         return;
       }
-    }
-
-    if (_checkpoint > 0) {
-      _show('CHECKPOINT SAVED');
-      return;
     }
 
     if (_scanRest <= 0) {
@@ -127,12 +156,10 @@ class GameplayGuidance extends Component {
     }
     final danger = _danger;
     if (danger != null && danger.$2 <= GameConfig.dangerWarningMeters) {
+      // No words: only the ring on the danger and a soft tick.
+      _message = '';
       _target = danger.$1;
-      _show(
-        place.threat == ThreatLevel.chase
-            ? 'RUN — IT IS CLOSE'
-            : 'DANGER AHEAD',
-      );
+      _visible = .25;
       if (_warningRest <= 0) {
         place.cue('tick', weight: .34, at: danger.$1);
         _warningRest = 2.5;
@@ -141,15 +168,13 @@ class GameplayGuidance extends Component {
     }
 
     final usable = _usable;
-    if (usable != null) {
+    if (usable != null && _idle > usableWaitSeconds) {
       _target = usable.$2;
       _show(usable.$1);
       return;
     }
 
-    if (place.threat == ThreatLevel.chase) {
-      _show('KEEP MOVING — BREAK ITS SIGHT');
-    } else if (_idle > 18) {
+    if (_idle > 20 && place.threat != ThreatLevel.chase) {
       _show('LOOK FOR MOVEMENT OR A PATH THROUGH THE FOG');
     } else if (_visible <= 0) {
       _message = '';
@@ -188,7 +213,8 @@ class GameplayGuidance extends Component {
       final d = delta.x.abs();
       if (d <= AttackTiming.slashReach - .05) {
         close ??= target;
-        telegraph |= target is CombatTelegraph &&
+        telegraph |=
+            target is CombatTelegraph &&
             (target as CombatTelegraph).isTelegraphing;
       } else if (d <= 12 && target is! TrainingEffigy) {
         far ??= target;
@@ -229,7 +255,6 @@ class GameplayGuidance extends Component {
     _tutorial++;
     if (_tutorial >= tutorialMessages.length) {
       settings.completeTutorial();
-      _show('YOU ARE READY');
     }
   }
 
@@ -291,31 +316,59 @@ class GameplayGuidance extends Component {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5 + t,
       );
+      final keyName = intent.preferKeyboard ? keyForPrompt(prompt) : null;
+      if (keyName != null) {
+        _text.text = TextSpan(
+          text: keyName,
+          style: TextStyle(
+            fontFamily: 'Cinzel',
+            fontSize: (view.y * .03).clamp(12, 17),
+            letterSpacing: 2,
+            color: Palette.brandInk.withValues(alpha: .95),
+            shadows: const [Shadow(color: Color(0xE6000000), blurRadius: 10)],
+          ),
+        );
+        _text.layout(maxWidth: view.x * .5);
+        _text.paint(canvas, point + const Offset(-40, 40));
+      }
     }
-    if (_message.isEmpty || _visible <= 0) return;
+    if (_visible <= 0) return;
+    if (_message.isEmpty) {
+      _ring(canvas);
+      return;
+    }
+    // In the game's own type, like the chapter cards and the death text:
+    // letter-spaced Cinzel straight on the picture, with a soft dark halo
+    // so it reads on bright fog.
     _text.text = TextSpan(
       text: _message,
       style: TextStyle(
-        fontFamily: 'Roboto',
-        fontSize: (view.y * .035).clamp(13, 18),
-        fontWeight: FontWeight.w600,
-        letterSpacing: 1.2,
-        color: const Color(0xEEFFFFFF),
-        shadows: const [Shadow(color: Color(0xFF000000), blurRadius: 8)],
+        fontFamily: 'Cinzel',
+        fontSize: (view.y * .032).clamp(13, 19),
+        letterSpacing: (view.y * .006).clamp(2, 4),
+        color: Palette.brandInk.withValues(alpha: .92),
+        shadows: const [
+          Shadow(color: Color(0xE6000000), blurRadius: 14),
+          Shadow(color: Color(0x99000000), blurRadius: 4),
+        ],
       ),
     );
     _text.layout(maxWidth: view.x * .72);
-    final box = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(view.x / 2, view.y * .18),
-        width: _text.width + 30,
-        height: _text.height + 18,
-      ),
-      const Radius.circular(7),
+    final top = view.y * .16;
+    _text.paint(canvas, Offset((view.x - _text.width) / 2, top));
+    // A short amber rule under it, the brand's mark.
+    canvas.drawLine(
+      Offset(view.x / 2 - 18, top + _text.height + 8),
+      Offset(view.x / 2 + 18, top + _text.height + 8),
+      Paint()
+        ..color = Palette.lampAmber.withValues(alpha: .7)
+        ..strokeWidth = 1,
     );
-    canvas.drawRRect(box, Paint()..color = const Color(0x85000000));
-    _text.paint(canvas, Offset((view.x - _text.width) / 2, box.top + 9));
 
+    _ring(canvas);
+  }
+
+  void _ring(Canvas canvas) {
     final target = _target;
     if (target == null) return;
     final point = camera.localToGlobal(target);

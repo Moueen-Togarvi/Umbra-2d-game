@@ -46,12 +46,13 @@ void main() {
 
       final chapter = game.stage! as Chapter;
       final trees = chapter.children.whereType<WhiteBlossomTree>().toList();
-      // Three are planted outdoors; one with no clear ground left for it is
-      // let go rather than stood in front of something. Caves and castle
-      // rooms deliberately have none.
+      // One landmark tree, outdoors, in the few chapters that keep it;
+      // caves, castle rooms and the other outdoor chapters have none.
       expect(
         trees.length,
-        chapter.grassy ? inInclusiveRange(1, 3) : 0,
+        chapter.grassy && Chapter.blossomChapters.contains(chapter.number)
+            ? 1
+            : 0,
         reason: 'chapter ${chapter.number} matches its environment',
       );
       trees.sort((a, b) => a.position.x.compareTo(b.position.x));

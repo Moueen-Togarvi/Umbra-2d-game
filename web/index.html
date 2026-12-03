@@ -43,6 +43,9 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <!-- YouTube Playables SDK: must load before any game code. Outside
+       Playables it is a no-op (ytgame.IN_PLAYABLES_ENV is false). -->
+  <script src="https://www.youtube.com/game_api/v1"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

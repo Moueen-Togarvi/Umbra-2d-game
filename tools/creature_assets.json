@@ -1,0 +1,56 @@
+[
+ {
+  "name": "bat_hang_a",
+  "size": "928*1664",
+  "prompt": "One small vampire bat hanging upside down from its feet, wings folded tightly around its body like a cloak, small pointed ears at the bottom, seen from the side. Rendered as one SOLID BLACK SILHOUETTE like a black paper cut-out or a shadow puppet: every part of the shape is filled flat solid pure black (#000000) with NO interior lines, NO outlines and NO white details inside, set on a completely flat pure white (#FFFFFF) background. Exact side view, flat orthographic, isolated, nothing else in the image. Crisp clean edges, detail only in the outline. No ground, no text, no border.",
+  "negative": "text, letters, words, signature, watermark, frame, border, colour, color, grey, gray, gradient, shading, texture, 3d, photo, horizon, people, line art, sketch, outline drawing, white interior, perspective, scenery, multiple animals, moon, background"
+ },
+ {
+  "name": "bat_hang_b",
+  "size": "928*1664",
+  "prompt": "One small vampire bat hanging upside down from its feet, wings folded tightly around its body like a cloak, small pointed ears at the bottom, seen from the side. Rendered as one SOLID BLACK SILHOUETTE like a black paper cut-out or a shadow puppet: every part of the shape is filled flat solid pure black (#000000) with NO interior lines, NO outlines and NO white details inside, set on a completely flat pure white (#FFFFFF) background. Exact side view, flat orthographic, isolated, nothing else in the image. Crisp clean edges, detail only in the outline. No ground, no text, no border.",
+  "negative": "text, letters, words, signature, watermark, frame, border, colour, color, grey, gray, gradient, shading, texture, 3d, photo, horizon, people, line art, sketch, outline drawing, white interior, perspective, scenery, multiple animals, moon, background"
+ },
+ {
+  "name": "bat_hang_c",
+  "size": "928*1664",
+  "prompt": "One small vampire bat hanging upside down from its feet, wings folded tightly around its body like a cloak, small pointed ears at the bottom, seen from the side. Rendered as one SOLID BLACK SILHOUETTE like a black paper cut-out or a shadow puppet: every part of the shape is filled flat solid pure black (#000000) with NO interior lines, NO outlines and NO white details inside, set on a completely flat pure white (#FFFFFF) background. Exact side view, flat orthographic, isolated, nothing else in the image. Crisp clean edges, detail only in the outline. No ground, no text, no border.",
+  "negative": "text, letters, words, signature, watermark, frame, border, colour, color, grey, gray, gradient, shading, texture, 3d, photo, horizon, people, line art, sketch, outline drawing, white interior, perspective, scenery, multiple animals, moon, background"
+ },
+ {
+  "name": "bat_up_a",
+  "size": "1664*928",
+  "prompt": "One small vampire bat in flight seen from directly in front, both wings raised high above its body in a V, membranes stretched between thin finger bones, pointed ears, small body in the middle. Rendered as one SOLID BLACK SILHOUETTE like a black paper cut-out or a shadow puppet: every part of the shape is filled flat solid pure black (#000000) with NO interior lines, NO outlines and NO white details inside, set on a completely flat pure white (#FFFFFF) background. Exact side view, flat orthographic, isolated, nothing else in the image. Crisp clean edges, detail only in the outline. No ground, no text, no border.",
+  "negative": "text, letters, words, signature, watermark, frame, border, colour, color, grey, gray, gradient, shading, texture, 3d, photo, horizon, people, line art, sketch, outline drawing, white interior, perspective, scenery, multiple animals, moon, background"
+ },
+ {
+  "name": "bat_up_b",
+  "size": "1664*928",
+  "prompt": "One small vampire bat in flight seen from directly in front, both wings raised high above its body in a V, membranes stretched between thin finger bones, pointed ears, small body in the middle. Rendered as one SOLID BLACK SILHOUETTE like a black paper cut-out or a shadow puppet: every part of the shape is filled flat solid pure black (#000000) with NO interior lines, NO outlines and NO white details inside, set on a completely flat pure white (#FFFFFF) background. Exact side view, flat orthographic, isolated, nothing else in the image. Crisp clean edges, detail only in the outline. No ground, no text, no border.",
+  "negative": "text, letters, words, signature, watermark, frame, border, colour, color, grey, gray, gradient, shading, texture, 3d, photo, horizon, people, line art, sketch, outline drawing, white interior, perspective, scenery, multiple animals, moon, background"
+ },
+ {
+  "name": "bat_up_c",
+  "size": "1664*928",
+  "prompt": "One small vampire bat in flight seen from directly in front, both wings raised high above its body in a V, membranes stretched between thin finger bones, pointed ears, small body in the middle. Rendered as one SOLID BLACK SILHOUETTE like a black paper cut-out or a shadow puppet: every part of the shape is filled flat solid pure black (#000000) with NO interior lines, NO outlines and NO white details inside, set on a completely flat pure white (#FFFFFF) background. Exact side view, flat orthographic, isolated, nothing else in the image. Crisp clean edges, detail only in the outline. No ground, no text, no border.",
+  "negative": "text, letters, words, signature, watermark, frame, border, colour, color, grey, gray, gradient, shading, texture, 3d, photo, horizon, people, line art, sketch, outline drawing, white interior, perspective, scenery, multiple animals, moon, background"
+ },
+ {
+  "name": "bat_down_a",
+  "size": "1664*928",
+  "prompt": "One small vampire bat in flight seen from directly in front, both wings swept fully down below its body, membranes stretched between thin finger bones, pointed ears, small body in the middle. Rendered as one SOLID BLACK SILHOUETTE like a black paper cut-out or a shadow puppet: every part of the shape is filled flat solid pure black (#000000) with NO interior lines, NO outlines and NO white details inside, set on a completely flat pure white (#FFFFFF) background. Exact side view, flat orthographic, isolated, nothing else in the image. Crisp clean edges, detail only in the outline. No ground, no text, no border.",
+  "negative": "text, letters, words, signature, watermark, frame, border, colour, color, grey, gray, gradient, shading, texture, 3d, photo, horizon, people, line art, sketch, outline drawing, white interior, perspective, scenery, multiple animals, moon, background"
+ },
+ {
+  "name": "bat_down_b",
+  "size": "1664*928",
+  "prompt": "One small vampire bat in flight seen from directly in front, both wings swept fully down below its body, membranes stretched between thin finger bones, pointed ears, small body in the middle. Rendered as one SOLID BLACK SILHOUETTE like a black paper cut-out or a shadow puppet: every part of the shape is filled flat solid pure black (#000000) with NO interior lines, NO outlines and NO white details inside, set on a completely flat pure white (#FFFFFF) background. Exact side view, flat orthographic, isolated, nothing else in the image. Crisp clean edges, detail only in the outline. No ground, no text, no border.",
+  "negative": "text, letters, words, signature, watermark, frame, border, colour, color, grey, gray, gradient, shading, texture, 3d, photo, horizon, people, line art, sketch, outline drawing, white interior, perspective, scenery, multiple animals, moon, background"
+ },
+ {
+  "name": "bat_down_c",
+  "size": "1664*928",
+  "prompt": "One small vampire bat in flight seen from directly in front, both wings swept fully down below its body, membranes stretched between thin finger bones, pointed ears, small body in the middle. Rendered as one SOLID BLACK SILHOUETTE like a black paper cut-out or a shadow puppet: every part of the shape is filled flat solid pure black (#000000) with NO interior lines, NO outlines and NO white details inside, set on a completely flat pure white (#FFFFFF) background. Exact side view, flat orthographic, isolated, nothing else in the image. Crisp clean edges, detail only in the outline. No ground, no text, no border.",
+  "negative": "text, letters, words, signature, watermark, frame, border, colour, color, grey, gray, gradient, shading, texture, 3d, photo, horizon, people, line art, sketch, outline drawing, white interior, perspective, scenery, multiple animals, moon, background"
+ }
+]

@@ -18,6 +18,7 @@ import '../audio/sound_bank.dart';
 import '../config/palette.dart';
 import '../combat/combat_controller.dart';
 import '../combat/combat_fx.dart';
+import '../combat/combat_target.dart';
 import '../combat/projectile.dart';
 import '../combat/weapons.dart';
 import '../entities/player.dart';
@@ -31,10 +32,12 @@ import '../render/fog_backdrop.dart';
 import '../render/chapter_backdrop.dart';
 import '../render/npc_atlas.dart';
 import '../render/foreground_overlay.dart';
+import '../render/firefly_counter.dart';
 import '../render/gameplay_guidance.dart';
 import '../story/chapter_card.dart';
 import '../story/chapter_director.dart';
 import '../chapters/chapter.dart';
+import '../story/night_bat.dart';
 import '../story/progress_store.dart';
 import '../world/checkpoint_service.dart';
 import '../world/death_sequence.dart';
@@ -125,6 +128,17 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
     outputEnabled: audioEnabled,
   );
   void unlockAudio() => _audio.unlock();
+
+  /// A tap or click on the screen: the touch buttons come back.
+  void noteScreenInput({bool touch = false}) =>
+      _intent.noteScreenInput(touch: touch);
+
+  /// The platform reports a desktop computer: see PlayerIntent.desktopDevice.
+  set desktopDevice(bool value) => _intent.desktopDevice = value;
+
+  /// No on-screen buttons at all, Pause included: only for clean captures
+  /// (store shots and preview videos), never in play.
+  bool hideHud = false;
   double _controlScale = 1;
   bool _leftHanded = false;
   Map<String, Offset> _controlPositions = {};
@@ -135,7 +149,6 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
   late final GameplayGuidance _guidance;
   bool _performanceReduced = false;
   double _lowFpsSeconds = 0, _highFpsSeconds = 0;
-  bool get performanceReduced => _performanceReduced;
 
   /// Owns the held-state of the on-screen walk buttons. Held as a field because
   /// the button callbacks close over it and it has to outlive [onLoad].
@@ -145,6 +158,7 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
     onRope: () => _player?.isOnRope ?? false,
     debugVisible: () => _debugVisible,
     hidden: () =>
+        hideHud ||
         _stage == null ||
         isGameplayPaused ||
         _intent.isScripted ||
@@ -153,6 +167,7 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
     onPause: pauseGameplay,
     hasSword: () => kit.hasSword,
     hasShuriken: () => kit.hasShuriken,
+    threatNear: () => _threatNear,
     stars: () => kit.stars,
     attackReadiness: () => combat.readiness,
     dashReadiness: () => _player?.dashReadiness ?? 1,
@@ -160,6 +175,39 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
     prompt: () => _guidance.prompt,
     debugTools: debugTools,
   );
+
+  /// Whether something he can fight is close: the Dash and Throw buttons
+  /// show only then. Looked for four times a second, not every frame.
+  bool get threatNear => _threatNear;
+  bool _threatNear = false;
+  double _threatClock = 0;
+  static const double threatRange = 14;
+
+  void _senseThreat(double dt) {
+    _threatClock -= dt;
+    if (_threatClock > 0) return;
+    _threatClock = .25;
+    final stage = _stage;
+    final player = _player;
+    // Bodies live in native Box2D: never read one that is gone.
+    if (stage == null ||
+        player == null ||
+        !player.isMounted ||
+        player.isRemoving ||
+        !world.physicsWorld.isValid ||
+        !player.body.isValid ||
+        player.isDead) {
+      _threatNear = false;
+      return;
+    }
+    final at = player.body.position.clone();
+    _threatNear = stage.descendants().whereType<CombatTarget>().any(
+      (t) =>
+          t.canReceiveCombatHit &&
+          (t.combatPosition.x - at.x).abs() < threatRange &&
+          (t.combatPosition.y - at.y).abs() < 8,
+    );
+  }
 
   static const String pauseOverlay = 'pause';
   bool get isGameplayPaused => overlays.isActive(pauseOverlay);
@@ -334,6 +382,15 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
         camera: camera,
         player: () => _player,
         checkpoints: () => checkpoints,
+      ),
+      FireflyCounter(
+        chapter: () => campaign && _stage is Chapter ? _stage as Chapter : null,
+        hidden: () =>
+            hideHud ||
+            coveredByMenu ||
+            isGameplayPaused ||
+            (director?.hidesControls ?? false) ||
+            (_stage?.controlsHidden ?? false),
       ),
       _guidance = GameplayGuidance(
         camera: camera,
@@ -516,7 +573,7 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
   }
 
   /// Where Chapter 1 puts the sword, the dummy and the stars.
-  static const double swordStumpX = 20.4, dummyX = 27.5, starPouchX = 45.2;
+  static const double swordStumpX = 19.6, dummyX = 27.5, starPouchX = 45.2;
   final List<KitPickup> _pickups = [];
 
   void _collect(KitItem item) {
@@ -571,6 +628,7 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
         Shuriken.art,
         TrainingEffigy.art,
         ...KitPickup.arts,
+        ...NightBat.arts,
       ]);
     } catch (_) {}
   }
@@ -588,6 +646,7 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
     // Keep contacts, acceleration and jump timing consistent on different
     // displays. Discard long stalls instead of simulating a resume in one step.
     final double frameDt = dt.clamp(0.0, 0.10);
+    _senseThreat(frameDt);
     if (dt > 0) {
       _frameElapsed += dt;
       _displayFrames++;
@@ -667,7 +726,13 @@ class UmbraGame extends Forge2DGame with HasKeyboardHandlerComponents {
     if (_combatWasDead && !player.isDead) combat.reset();
     _combatWasDead = player.isDead;
     _hapticRest -= frameDt;
-    if (player.isDead && !_feltDeath) _feel(1);
+    if (player.isDead && !_feltDeath) {
+      _feel(1);
+      if (campaign && (director?.isPlaying ?? false)) progress.runDeaths++;
+    }
+    if (campaign && (director?.isPlaying ?? false) && !player.isDead) {
+      progress.runSeconds += frameDt;
+    }
     _feltDeath = player.isDead;
     // What the stage asked to be heard, and felt.
     final Stage? stage = _stage;

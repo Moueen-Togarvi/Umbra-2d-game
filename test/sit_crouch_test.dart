@@ -103,7 +103,7 @@ void main() {
     game.intent.setKeyboardState(axis: 0);
   });
 
-  testWidgets('sit held while moving: bent over and walking, never sitting, '
+  testWidgets('sit held while moving: sneaking, never sitting, '
       'and nothing goes into the ground', (tester) async {
     final (game, player) = await boot(tester);
     final double ground = player.body.position.y + h / 2;
@@ -136,8 +136,9 @@ void main() {
     game.intent.setKeyboardState(sit: true, axis: -1);
     watch(1.0);
     expect(player.state, CharacterState.crouching);
-    // Bent over at the waist, not squatting: the hips stay well up.
-    expect(lowestHip, greaterThan(0.24));
+    // The sneak (chosen 2026-11-24): knees bent, back half over, but never
+    // down in a squat. The seat sits about 0.16 m up when sitting.
+    expect(lowestHip, greaterThan(0.19));
     expect(deepest, lessThan(0.005));
     game.intent.setKeyboardState(sit: false, axis: 0);
   });

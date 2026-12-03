@@ -12,6 +12,7 @@ import '../world/footprint.dart';
 import '../world/stage.dart';
 import 'physics_props.dart';
 import 'player.dart';
+import '../render/trap_ink.dart';
 
 const Color _black = Color(0xFF060606);
 
@@ -187,9 +188,7 @@ class StalactiteRow extends Component
     }
   }
 
-  static final Paint _stone = Paint()
-    ..color = Palette.trapRed
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2);
+  static final Paint _stone = TrapInk.body;
 
   @override
   void render(Canvas canvas) {
@@ -211,14 +210,18 @@ class StalactiteRow extends Component
       }
       final double shiver = t.state == 1 ? math.sin(t.timer * 90) * 0.03 : 0;
       final double y = ceiling + t.drop;
+      final left = Offset(t.x - 0.2 + shiver, y - 0.05);
+      final right = Offset(t.x + 0.2 + shiver, y - 0.05);
+      final point = Offset(t.x + 0.03 + shiver, y + length);
       canvas.drawPath(
         Path()
-          ..moveTo(t.x - 0.2 + shiver, y - 0.05)
-          ..lineTo(t.x + 0.2 + shiver, y - 0.05)
-          ..lineTo(t.x + 0.03 + shiver, y + length)
+          ..moveTo(left.dx, left.dy)
+          ..lineTo(right.dx, right.dy)
+          ..lineTo(point.dx, point.dy)
           ..close(),
         _stone,
       );
+      canvas.drawPath(TrapInk.point(point, left, right, part: .3), TrapInk.tip);
     }
   }
 }
@@ -314,9 +317,7 @@ class Collapse extends Component with OffScreenCulling implements HasFootprint {
     if (front >= to) active = false;
   }
 
-  static final Paint _stone = Paint()
-    ..color = Palette.trapRed
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2);
+  static final Paint _stone = TrapInk.body;
 
   static final Paint _flameOuter = Paint()
     ..color = Palette.trapGlow

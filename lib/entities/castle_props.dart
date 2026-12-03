@@ -15,6 +15,7 @@ import '../world/stage.dart';
 import 'home_props.dart';
 import 'physics_props.dart';
 import 'player.dart';
+import '../render/trap_ink.dart';
 
 const Color _iron = Color(0xFF050505);
 const Color _wood = Color(0xFF080706);
@@ -464,9 +465,7 @@ class Portcullis extends Hoisted {
     }
   }
 
-  static final Paint _bars = Paint()
-    ..color = Palette.trapRed
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2);
+  static final Paint _bars = TrapInk.body;
 
   @override
   void render(Canvas canvas) {
@@ -482,13 +481,14 @@ class Portcullis extends Hoisted {
         Rect.fromLTRB(x - 0.035, -hh, x + 0.035, hh - 0.08),
         _bars,
       );
+      // The spike at each bar's foot, what crushes: red.
       canvas.drawPath(
         Path()
           ..moveTo(x - 0.05, hh - 0.1)
           ..lineTo(x, hh + 0.04)
           ..lineTo(x + 0.05, hh - 0.1)
           ..close(),
-        _bars,
+        TrapInk.tip,
       );
     }
     for (double y = -hh + 0.12; y < hh - 0.2; y += 0.42) {

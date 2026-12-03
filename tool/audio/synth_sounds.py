@@ -120,6 +120,30 @@ def dash(take):
     return gust
 
 
+def bat(take):
+    """A bat: a burst of leathery wingbeats and a thin high squeak."""
+    rng = np.random.default_rng(800 + take)
+    t = seconds(0.45)
+    k = (1.0, 1.18)[take - 1]
+    beats = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 14 * k * t))
+    wings = b.filtered(rng.standard_normal(t.size), low=1800, high=250) * beats
+    wings *= swell(t, 0.03, 0.35)
+    f = 5200 * k * (1 + 0.25 * np.sin(2 * np.pi * 9 * t))
+    squeak = np.sin(2 * np.pi * np.cumsum(f) / SR) * _env(t - 0.05, 0.005, 0.04)
+    squeak[t < 0.05] = 0
+    return wings * 0.8 + squeak * 0.25
+
+
+def chime(take):
+    """A firefly taken: two soft glassy tones, a fifth apart, dying away."""
+    t = seconds(1.1)
+    k = (1.0, 1.122)[take - 1]
+    tone = (np.sin(2 * np.pi * 880 * k * t) * _env(t, 0.004, 0.45) +
+            np.sin(2 * np.pi * 1318.5 * k * t) * _env(t - 0.07, 0.004, 0.4) * 0.7)
+    tone[t < 0.07] *= 0.6
+    return b.reverb(tone, 'hall', 0.3)
+
+
 SYNTH = {
     # name: (takes, loudness dB RMS, maker)
     'checkpoint': (2, -31, checkpoint),
@@ -128,6 +152,8 @@ SYNTH = {
     'hit': (2, -22, hit),
     'kill': (2, -21, kill),
     'dash': (2, -27, dash),
+    'bat': (2, -28, bat),
+    'chime': (2, -30, chime),
 }
 
 

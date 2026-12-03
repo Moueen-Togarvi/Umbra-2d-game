@@ -45,8 +45,6 @@ class CombatFx extends Component {
     }
   }
 
-  bool get isQuiet => _slashes.isEmpty && _sparks.isEmpty;
-
   @override
   void update(double dt) {
     super.update(dt);

@@ -27,7 +27,7 @@ import 'chapter.dart';
 ///
 /// ```
 ///  0    7      14   21–26  28.5  31 34.5   40   46.6–51.2   58   66–69.8      100   118 122
-///  |  cottage   |  sheets fence cart wall  scarecrow ditch  log  gully+tyre  look back exit
+///  |  cottage   |  sheets fence cart wall  ditch  log  gully+tyre  look back exit
 /// ```
 class HomeChapter extends Chapter {
   HomeChapter({required super.intent, this.atTitle = false});
@@ -51,6 +51,13 @@ class HomeChapter extends Chapter {
   String get title => 'Home';
   @override
   double get coreWidth => 122;
+
+  /// The blossom landmark that would stand in the first field moves up the
+  /// hill, so the first fights are seen clearly.
+  @override
+  List<double> get blossomTreeXs => [
+    for (final x in super.blossomTreeXs) x > 34 && x < 62 ? 79.5 : x,
+  ];
 
   @override
   MoodTrack get moods => const MoodTrack(Mood.dusk, Mood.night, 66, 112);
@@ -93,9 +100,6 @@ class HomeChapter extends Chapter {
   @override
   List<String> get art => const [
     Cottage.art,
-    'part1/ch1_woodpile.png',
-    'part1/ch1_well.png',
-    'part1/ch1_scarecrow.png',
     'part1/ch1_picket_fence_far.png',
     'part1/ch1_far_village_far.png',
     'part1/ch1_orchard_tree_a.png',
@@ -108,7 +112,13 @@ class HomeChapter extends Chapter {
     'part1/ch2_giant_tree_b_far.png',
   ];
 
-  final Cottage cottage = Cottage(centreX: 7.6, groundY: yard, height: 8.0);
+  /// The home in the menu's blue-grey mist, a midnight-blue plank door.
+  final Cottage cottage = Cottage(
+    centreX: 7.6,
+    groundY: yard,
+    height: 8.6,
+    style: CottageStyle.midnight,
+  );
   final List<(Stalker, double)> _trainingVampires = [];
 
   /// The window still lit, far behind him: seen once he is out in the
@@ -157,14 +167,6 @@ class HomeChapter extends Chapter {
           flip: flip,
           priority: -80,
         ),
-      SceneryProp(
-        'part1/ch1_picket_fence.png',
-        x: 25,
-        baseY: yard + 0.15,
-        height: 1.4,
-        depth: 0.72,
-        priority: -70,
-      ),
       for (final (x, image, h, flip) in const [
         (104.0, 'b', 13.0, false),
         (113.0, 'b', 15.0, true),
@@ -185,46 +187,6 @@ class HomeChapter extends Chapter {
     pieces.addAll([
       cottage,
       DoorLight(cottage),
-      SceneryProp(
-        'part1/ch1_woodpile.png',
-        x: 16.2,
-        baseY: g(16.2) + 0.12,
-        height: 1.15,
-        depth: 0.96,
-        priority: -5,
-      ),
-      SceneryProp(
-        'part1/ch1_well.png',
-        x: 19.0,
-        baseY: g(19) + 0.25,
-        height: 2.5,
-        depth: 0.9,
-        priority: -40,
-      ),
-      SceneryProp(
-        'part1/ch1_scarecrow.png',
-        x: 41,
-        baseY: g(41) + 0.3,
-        height: 3.0,
-        depth: 0.9,
-        priority: -40,
-      ),
-      // The yard and the field: a barrel by the house, hay by the wall, an
-      // old gate into the orchard, a wheelbarrow left on the hill.
-      for (final (x, image, h, depth) in const [
-        (13.1, 'barrel', 1.0, .95),
-        (76.5, 'wheelbarrow', .78, .88),
-        (37.0, 'haybale', 1.05, .9),
-        (63.2, 'gate', 1.25, .86),
-      ])
-        SceneryProp(
-          'home/$image.png',
-          x: x,
-          baseY: g(x) + .12,
-          height: h,
-          depth: depth,
-          priority: -42,
-        ),
       for (final (x, image, h, flip) in const [
         (55.0, 'b', 5.5, false),
         (61.5, 'a', 5.2, true),

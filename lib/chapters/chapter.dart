@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show Rect;
 
 import 'package:flame/components.dart';
 import 'package:flame_forge2d/flame_forge2d.dart'
@@ -9,6 +10,7 @@ import '../config/game_config.dart';
 import 'campaign_catalog.dart';
 import 'puzzle_route.dart';
 import '../entities/ground.dart';
+import '../entities/firefly.dart';
 import '../entities/hazard.dart';
 import '../entities/hill_ground.dart';
 import '../entities/player.dart';
@@ -23,7 +25,11 @@ import '../render/white_blossom_tree.dart';
 import 'decor_layout.dart';
 import '../render/chapter_exit_gate.dart';
 import '../story/cutscene.dart';
+import '../story/night_bat.dart';
+import '../story/vampire.dart';
+import '../story/hunters.dart';
 import '../world/checkpoint_service.dart';
+import '../world/footprint.dart';
 import '../world/stage.dart';
 import '../world/terrain.dart';
 
@@ -89,21 +95,44 @@ abstract class Chapter extends Stage {
       : number <= 20
       ? 48
       : 54;
-  double get extensionLength => extensionPlans.containsKey(number)
-      ? extensionPlans[number]!.length * extensionRoomLength + 18
-      : 0;
+  double get extensionLength =>
+      extensionRooms.isEmpty ? 0 : extensionRooms.last.end - coreWidth + 18;
   @override
   double get width => coreWidth + extensionLength;
-  late final List<PuzzleRoom> extensionRooms = [
-    for (var i = 0; i < (extensionPlans[number]?.length ?? 0); i++)
-      PuzzleRoom(
-        extensionPlans[number]![i],
-        coreWidth + i * extensionRoomLength,
-        floor: baseProfile.last.last,
-        length: extensionRoomLength,
-      ),
-  ];
+
+  /// The rooms after the story's own, each cut to what it holds and (all
+  /// but the first, which follows the story's ending) overlapping the empty
+  /// end of the one before.
+  late final List<PuzzleRoom> extensionRooms = () {
+    final rooms = <PuzzleRoom>[];
+    var x = coreWidth;
+    for (final (i, kind) in (extensionPlans[number] ?? const []).indexed) {
+      final lead = i == 0 ? 0.0 : PuzzleRoom.leadIn[kind] ?? 0;
+      x -= lead;
+      final length = PuzzleRoom.trimmed(kind, extensionRoomLength);
+      rooms.add(
+        PuzzleRoom(
+          kind,
+          x,
+          floor: baseProfile.last.last,
+          length: length,
+          lead: lead,
+        ),
+      );
+      x += length;
+    }
+    return rooms;
+  }();
   late final PuzzleRoute extensionRoute = PuzzleRoute(this, extensionRooms);
+
+  /// Every puzzle room in the chapter, its route's or its extension's.
+  List<PuzzleRoom> get puzzleRooms => extensionRooms;
+
+  /// The chapter's five fireflies taken so far (by index), and who hears
+  /// of each one taken.
+  final Set<int> fireflyCollected = {};
+  void Function(int index)? onFirefly;
+  static const int fireflyCount = 5;
 
   List<List<double>> get profile {
     final result = [for (final bank in baseProfile) List<double>.of(bank)];
@@ -134,7 +163,7 @@ abstract class Chapter extends Stage {
   /// Where the boy comes back after a death, as he passes each.
   List<double> get checkpointXs => [
     ...coreCheckpointXs,
-    for (final room in extensionRooms) room.x + 2,
+    for (final room in extensionRooms) room.start + 2,
   ];
 
   /// Where he starts.
@@ -250,10 +279,13 @@ abstract class Chapter extends Stage {
   /// Three story-wide blossom landmarks, spaced across safe ground, out in
   /// the open (never in a cave or a castle hall).
   /// If a nominal position lands over a pit it moves to the nearest bank.
+  /// The white blossom tree is a landmark, not scenery: one tree, in the
+  /// first chapter, the night forest and the dawn only.
+  static const Set<int> blossomChapters = {1, 5, 40};
+
   List<double> get blossomTreeXs => [
-    if (grassy)
-      for (final fraction in const [.22, .50, .78])
-        _nearestSurfaceX(width * fraction),
+    if (grassy && blossomChapters.contains(number))
+      _nearestSurfaceX(width * .50),
   ];
 
   double _nearestSurfaceX(double target) {
@@ -456,7 +488,7 @@ abstract class Chapter extends Stage {
         ),
       );
     }
-    pieces.addAll(_groundDressing());
+    pieces.addAll(_groundDressing(pieces));
     final double? gateX = exitGateX;
     if (gateX != null) {
       pieces.add(
@@ -489,8 +521,20 @@ abstract class Chapter extends Stage {
   /// a bare black line: stones everywhere; out of doors also fallen
   /// branches, mushrooms and thistles. Placed by a seed of the chapter's
   /// own, a step behind the path, never over a pit or near its edge.
-  List<Component> _groundDressing() {
+  List<Component> _groundDressing(List<Component> placed) {
     final random = math.Random(number * 7919 + 13);
+    // Clear of anything already standing there, so nothing piles up on one
+    // spot: props, things drawn without bodies, the trees, the way out.
+    final taken = <(double, double)>[
+      for (final prop in placed.whereType<SceneryProp>())
+        if (prop.depth >= .8) (prop.x - 2.2, prop.x + 2.2),
+      for (final thing in placed.whereType<HasFootprint>())
+        (thing.footprint.left - 2, thing.footprint.right + 2),
+      for (final x in blossomTreeXs) (x - 3, x + 3),
+      if (exitGateX != null) (exitGateX! - 3, exitGateX! + 3),
+      // Chapter 1's yard is furnished by hand all the way to the ditch.
+      if (number == 1) (0, 52),
+    ];
     final kinds = grassy
         ? const [
             ('stones', .42),
@@ -505,7 +549,8 @@ abstract class Chapter extends Stage {
       final onBank = banks.any(
         (bank) => x > bank.segment.left + 1.6 && x < bank.segment.right - 1.6,
       );
-      if (onBank) {
+      final clear = !taken.any((span) => x > span.$1 && x < span.$2);
+      if (onBank && clear) {
         final (name, tall) = kinds[random.nextInt(kinds.length)];
         props.add(
           SceneryProp(
@@ -524,6 +569,228 @@ abstract class Chapter extends Stage {
     return props;
   }
 
+  /// Five fireflies spread along the way, each over clear level ground
+  /// away from traps, alternately at walking height and at the top of a
+  /// jump. Placed the same way every time; ones already taken this run
+  /// (see [fireflyCollected]) are not put back.
+  void addFireflies(Iterable<Component> all) {
+    final busy = <(double, double)>[
+      for (final thing in all.whereType<HasFootprint>())
+        (thing.footprint.left - .8, thing.footprint.right + .8),
+      for (final hazard in all.whereType<Hazard>())
+        if (hazard.isLoaded && hazard.body.isValid)
+          for (final shape in hazard.body.shapes)
+            (shape.aabb.lowerBound.x - 1, shape.aabb.upperBound.x + 1),
+    ];
+    bool fits(double x) =>
+        banks.any(
+          (bank) => x > bank.segment.left + 1.4 && x < bank.segment.right - 1.4,
+        ) &&
+        !busy.any((span) => x > span.$1 && x < span.$2) &&
+        (groundAt(x - .6) - groundAt(x + .6)).abs() < .3;
+    // Nothing solid between the ground and the firefly: no low roof (a
+    // crawl passage), crate or wall he could not jump through to reach it.
+    final solids = <Rect>[
+      for (final body in all.whereType<BodyComponent>())
+        if (body is! HillGround &&
+            body is! Player &&
+            body.isLoaded &&
+            body.body.isValid)
+          for (final shape in body.body.shapes)
+            Rect.fromLTRB(
+              shape.aabb.lowerBound.x,
+              shape.aabb.lowerBound.y,
+              shape.aabb.upperBound.x,
+              shape.aabb.upperBound.y,
+            ),
+    ];
+    bool open(double x, double height) {
+      final ground = groundAt(x);
+      final column = Rect.fromLTRB(
+        x - .5,
+        ground - height - .4,
+        x + .5,
+        ground - .1,
+      );
+      return !solids.any((r) => r.width < 30 && r.overlaps(column));
+    }
+
+    final end = math.min(exitX, width) - 4;
+    for (var i = 0; i < fireflyCount; i++) {
+      if (fireflyCollected.contains(i)) continue;
+      final want = 6 + (end - 6) * (i + .5) / fireflyCount;
+      double? at;
+      // Every other one at the top of a jump; if no open spot is near for
+      // that, at walking height.
+      var high = i.isOdd;
+      for (final tryHigh in high ? const [true, false] : const [false]) {
+        final double lift = tryHigh ? 1.5 : .95;
+        // Rooms are close together now: look a fair way either side.
+        for (var d = 0.0; d < 24 && at == null; d += .5) {
+          for (final x in [want + d, want - d]) {
+            if (x > 3 && x < end && fits(x) && open(x, lift)) {
+              at = x;
+              break;
+            }
+          }
+        }
+        if (at != null) {
+          high = tryHigh;
+          break;
+        }
+      }
+      if (at == null) continue;
+      add(
+        Firefly(
+          index: i,
+          at: Vector2(at, groundAt(at) - (high ? 1.5 : .95)),
+          stage: this,
+          onCollected: (index) {
+            fireflyCollected.add(index);
+            onFirefly?.call(index);
+          },
+        ),
+      );
+    }
+  }
+
+  /// Kinds of room where a vampire waiting at the start would spoil the
+  /// puzzle: things already hunting him, open water, timed runs.
+  static const Set<PuzzleKind> _noAmbush = {
+    PuzzleKind.chase,
+    PuzzleKind.wolves,
+    PuzzleKind.bats,
+    PuzzleKind.crows,
+    PuzzleKind.boulderChase,
+    PuzzleKind.fireChase,
+    PuzzleKind.floodRise,
+    PuzzleKind.floodTrap,
+    PuzzleKind.collapse,
+    PuzzleKind.raft,
+    PuzzleKind.logFloat,
+    PuzzleKind.sinkingRaft,
+    PuzzleKind.timedDoor,
+    PuzzleKind.fireJets,
+  };
+
+  /// Rooms open enough overhead, and calm enough underfoot, for a bat:
+  /// no lifts, weights or machinery for him to be busy with while it dives.
+  static const int maxAmbushes = 1;
+
+  static const Set<PuzzleKind> _batRooms = {
+    PuzzleKind.spikes,
+    PuzzleKind.logBridge,
+    PuzzleKind.bridge,
+    PuzzleKind.traps,
+    PuzzleKind.crawl,
+  };
+
+  /// Gives about every other quiet room from Chapter 2 on a vampire of its
+  /// own: one waiting on a clear, level, dark stretch near the room's
+  /// start, on a short leash so he can never follow into the puzzle. He is
+  /// a hunter like any other: his eyes flare before he strikes, and one
+  /// cut or star ends him. Runs once the chapter's bodies exist, so it can
+  /// see what stands where.
+  void addAmbushes(Iterable<Component> all) {
+    if (number < 2 || this is KeeperChase) return;
+    final busy = <(double, double)>[];
+    for (final body in all.whereType<BodyComponent>()) {
+      if (body is HillGround || body is Player) continue;
+      if (!body.isLoaded || !body.body.isValid) continue;
+      for (final shape in body.body.shapes) {
+        final box = shape.aabb;
+        if (box.upperBound.x - box.lowerBound.x > width * .6) continue;
+        busy.add((box.lowerBound.x, box.upperBound.x));
+      }
+    }
+    for (final thing in all.whereType<HasFootprint>()) {
+      busy.add((thing.footprint.left, thing.footprint.right));
+    }
+    for (final cover in hidingPlaces) {
+      busy.add((cover.left, cover.right));
+    }
+    bool clear(double a, double b) =>
+        !busy.any((span) => span.$2 > a && span.$1 < b);
+    bool onBank(double a, double b) => banks.any(
+      (bank) => a > bank.segment.left + .8 && b < bank.segment.right - .8,
+    );
+    bool level(double a, double b) {
+      final y = groundAt(a);
+      for (var x = a; x <= b; x += .5) {
+        if ((groundAt(x) - y).abs() > .25) return false;
+      }
+      return true;
+    }
+
+    final rooms = puzzleRooms;
+    // One ambush a chapter at most: a surprise only while it is rare.
+    var ambushes = 0;
+    for (var i = 0; i < rooms.length && ambushes < maxAmbushes; i++) {
+      final room = rooms[i];
+      if (room.hunter != null ||
+          room.chaser != null ||
+          room.pack.isNotEmpty ||
+          _noAmbush.contains(room.kind) ||
+          (number * 31 + i * 7) % 2 == 1) {
+        continue;
+      }
+      // Well clear of the checkpoint at the room's door, so a respawn never
+      // lands in his reach.
+      // Chapter 2 opens with a dormant vampire on screen from the first
+      // frame (2026-11-24): its first room is searched from nearer the boy.
+      final first = number == 2 && i == 0;
+      for (
+        var a = room.start + (first ? 2 : 7);
+        a + 7 <= room.end - 2;
+        a += .5
+      ) {
+        final b = a + 7;
+        if (!clear(a - .5, b + .5) || !onBank(a, b) || !level(a, b)) continue;
+        // Chapter 2's first vampire stands just inside the first frame.
+        final at = a + (first ? 1 : 5);
+        if (isLit(Vector2(at, groundAt(at) - 1.5))) continue;
+        final vampire = Vampire(x: at, groundY: groundAt(at), facing: -1);
+        room
+          ..hunter = Stalker(
+            vampire,
+            stage: this,
+            ground: groundAt,
+            left: a,
+            right: b,
+            wake: 6,
+            speed: 1.7,
+          )
+          ..hunterStart = at
+          ..ambush = true;
+        add(vampire);
+        ambushes++;
+        break;
+      }
+    }
+
+    // Bats: one roosting over a quiet stretch in Chapter 2, where they are
+    // met first; up to two a chapter after it.
+    var roosts = 0;
+    // Bats roost in one room a chapter, not every quiet one.
+    const most = 1;
+    for (var i = 0; i < rooms.length && roosts < most; i++) {
+      final room = rooms[i];
+      if (room.ambush || !_batRooms.contains(room.kind)) {
+        continue;
+      }
+      for (var a = room.start + 6; a + 4 <= room.end - 2; a += .5) {
+        final b = a + 4;
+        if (!clear(a, b) || !onBank(a, b)) continue;
+        final at = a + 2;
+        final perch = Vector2(at, groundAt(at) - 2.55);
+        if (isLit(perch) || isLit(Vector2(at, groundAt(at) - 1))) continue;
+        add(NightBat(perch: perch, stage: this));
+        roosts++;
+        break;
+      }
+    }
+  }
+
   /// The trees and standing props are settled on clear ground once all of
   /// the chapter, its rooms' pieces too, is in the world.
   bool _decorPending = true;
@@ -536,6 +803,8 @@ abstract class Chapter extends Stage {
     if (!ready && _framesSeen < 30) return;
     _decorPending = false;
     arrangeSurfaceDecor(this, all);
+    addAmbushes(all);
+    addFireflies(all);
   }
 
   @override

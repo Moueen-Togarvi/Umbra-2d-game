@@ -130,13 +130,14 @@ void arrangeSurfaceDecor(Chapter chapter, Iterable<Component> all) {
       continue;
     }
     final double x = spot;
-    // The foot in the lowest ground under the trunk.
-    final double trunk = math.min(half, 0.35);
-    final double foot = [
-      chapter.groundAt(x - trunk),
-      chapter.groundAt(x),
-      chapter.groundAt(x + trunk),
-    ].reduce(math.max);
+    // The foot in the lowest ground under the trunk; for something wide
+    // (an arch, a gate) under all of its base, so neither end hangs in the
+    // air.
+    final double trunk = item.width > 2.5 ? half * 0.9 : math.min(half, 0.35);
+    var foot = -double.infinity;
+    for (var k = 0; k <= 8; k++) {
+      foot = math.max(foot, chapter.groundAt(x - trunk + 2 * trunk * k / 8));
+    }
     item.place(x, foot + 0.12);
     busy.add((x - half, x + half));
   }

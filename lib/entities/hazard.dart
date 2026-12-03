@@ -4,10 +4,10 @@ import 'dart:ui';
 import 'package:flame_forge2d/flame_forge2d.dart';
 
 import '../config/game_config.dart';
-import '../config/palette.dart';
 import '../physics/collision_layers.dart';
 import '../render/culling.dart';
 import 'player.dart';
+import '../render/trap_ink.dart';
 
 /// A pit of sharpened stakes. Touching the stakes kills the boy: the body
 /// goes limp and falls onto them, and the death sequence takes it from there.
@@ -21,9 +21,7 @@ class Hazard extends BodyComponent with ContactCallbacks, OffScreenCulling {
   Hazard({required Vector2 center, required Vector2 size, this.stakes = true})
     : _size = size.clone(),
       super(
-        paint: Paint()
-          ..color = Palette.trapRed
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2),
+        paint: Paint()..color = TrapInk.body.color,
         renderBody: false,
         bodyDef: BodyDef(type: BodyType.static, position: center.clone()),
         shapeSpecs: [
@@ -71,7 +69,9 @@ class Hazard extends BodyComponent with ContactCallbacks, OffScreenCulling {
   /// The stakes and the floor, built once in body-local metres.
   late final Path _stakes;
   final List<List<Vector2>> _stakeHulls = [];
-  final Path _glints = Path();
+
+  /// The red points of the stakes (see TrapInk).
+  final Path _tips = Path();
 
   @override
   Body createBody() {
@@ -161,12 +161,11 @@ class Hazard extends BodyComponent with ContactCallbacks, OffScreenCulling {
     ];
     _stakeHulls.add([for (final point in points) Vector2(point.dx, point.dy)]);
     path.addPolygon(points, true);
-    // One worn face catches the fog light; the pole stays a solid silhouette.
-    final a = at(-w * 0.55, height * 0.60);
-    final b = at(-w * 0.3, height * 0.88);
-    _glints
-      ..moveTo(a.dx, a.dy)
-      ..lineTo(b.dx, b.dy);
+    // The point, sharp or snapped, is red; the pole a black silhouette.
+    _tips.addPath(
+      TrapInk.point(points[3], points[2], points[4], part: broken ? .7 : .55),
+      Offset.zero,
+    );
   }
 
   /// The floor: trodden mud with lumps, stones half sunk in it and a few
@@ -213,10 +212,6 @@ class Hazard extends BodyComponent with ContactCallbacks, OffScreenCulling {
   }
 
   final Paint _shadowPaint = Paint();
-  final Paint _edgePaint = Paint()
-    ..color = Palette.trapEdge
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 0.014;
 
   @override
   void render(Canvas canvas) {
@@ -252,7 +247,7 @@ class Hazard extends BodyComponent with ContactCallbacks, OffScreenCulling {
     );
     if (stakes) {
       canvas.drawPath(_stakes, paint);
-      canvas.drawPath(_glints, _edgePaint);
+      canvas.drawPath(_tips, TrapInk.tip);
     }
     canvas.drawPath(_floor, paint);
   }

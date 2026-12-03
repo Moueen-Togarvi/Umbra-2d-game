@@ -8,7 +8,9 @@ import 'package:umbra/chapters/puzzle_route.dart';
 import 'package:umbra/combat/projectile.dart';
 import 'package:umbra/combat/weapons.dart';
 import 'package:umbra/game/umbra_game.dart';
+import 'package:umbra/combat/combat_target.dart';
 import 'package:umbra/story/hunters.dart';
+import 'package:umbra/story/night_bat.dart';
 import 'package:umbra/story/progress_store.dart';
 import 'package:umbra/story/vampire.dart';
 import 'support/campaign.dart';
@@ -94,6 +96,48 @@ void main() {
     expect(boy.isDashing, isFalse);
     expect(boy.receiveEnemyHit(direction: -1), isTrue);
     expect(boy.isDead, isTrue);
+  });
+
+  testWidgets('a bat swoops and kills on touch; a star kills it', (
+    tester,
+  ) async {
+    final (game, stage, _) = await faceHunter(tester, gap: 30);
+    final boy = game.player!;
+    final at = boy.body.position.x + 3;
+    final bat = NightBat(
+      perch: Vector2(at, stage.groundAt(at) - 2.55),
+      stage: stage,
+    );
+    await stage.add(bat);
+    step(game, 1 / 60);
+    // It wakes, warns, then dives at him.
+    step(game, .2);
+    expect(bat.mode, NightBatMode.drop);
+    expect(bat.isTelegraphing, isTrue);
+    step(game, 1.2);
+    expect(boy.isDead, isTrue, reason: 'its touch kills');
+
+    // Back on its perch once he is back; this time a star meets it.
+    step(game, 4);
+    expect(boy.isDead, isFalse);
+    expect(bat.mode, NightBatMode.hang);
+    bat.receiveCombatHit(const CombatHit(direction: 1));
+    expect(bat.alive, isFalse);
+    expect(bat.canReceiveCombatHit, isFalse);
+  });
+
+  testWidgets('standing still, his feet stay planted', (tester) async {
+    final (game, _, _) = await faceHunter(tester, gap: 40);
+    final boy = game.player!;
+    step(game, 1);
+    final start = [for (final f in boy.rigFootTargets) f.clone()];
+    for (var second = 0; second < 30; second++) {
+      step(game, 1);
+      final now = boy.rigFootTargets;
+      for (var i = 0; i < 2; i++) {
+        expect((now[i] - start[i]).length, lessThan(.02));
+      }
+    }
   });
 
   test('old saves with any weapon record carry the whole kit', () async {

@@ -63,13 +63,13 @@ class JourneyChapter extends Chapter {
       PuzzleKind.patrol,
       PuzzleKind.sleeper,
       PuzzleKind.heavyLight,
-      PuzzleKind.raft,
+      PuzzleKind.bookcase,
     ],
     14: [
       PuzzleKind.drain,
       PuzzleKind.raft,
       PuzzleKind.moonWindow,
-      PuzzleKind.ropeClimb,
+      PuzzleKind.lift,
       PuzzleKind.floodRise,
     ],
     15: [
@@ -136,9 +136,9 @@ class JourneyChapter extends Chapter {
       PuzzleKind.boulderChase,
     ],
     30: [
-      PuzzleKind.floatCrate,
-      PuzzleKind.sinkingRaft,
-      PuzzleKind.raft,
+      PuzzleKind.floodTrap,
+      PuzzleKind.twoPlates,
+      PuzzleKind.burningRope,
       PuzzleKind.bats,
       PuzzleKind.floodRise,
     ],
@@ -157,7 +157,7 @@ class JourneyChapter extends Chapter {
       PuzzleKind.tripwire,
     ],
     34: [
-      PuzzleKind.ropeClimb,
+      PuzzleKind.rope,
       PuzzleKind.movingPlatform,
       PuzzleKind.barrel,
       PuzzleKind.weight,
@@ -181,14 +181,14 @@ class JourneyChapter extends Chapter {
     38: [
       PuzzleKind.fireflies,
       PuzzleKind.spikes,
-      PuzzleKind.cages,
+      PuzzleKind.crows,
       PuzzleKind.traps,
-      PuzzleKind.ropeClimb,
+      PuzzleKind.rope,
     ],
     39: [
       PuzzleKind.barrel,
       PuzzleKind.seesaw,
-      PuzzleKind.movingPlatform,
+      PuzzleKind.twoPlates,
       PuzzleKind.twoCrates,
       PuzzleKind.crusher,
     ],
@@ -217,8 +217,10 @@ class JourneyChapter extends Chapter {
       PuzzleKind.rockfall => 42.0,
       _ => 0.0,
     };
-    return base > setPiece ? base : setPiece;
+    return PuzzleRoom.trimmed(kind, base > setPiece ? base : setPiece);
   }
+
+
 
   /// Ground rhythm changes by arc. The first room remains at the common spawn;
   /// later rooms climb, dip and return through short connecting slopes.
@@ -236,14 +238,12 @@ class JourneyChapter extends Chapter {
   }
 
   static const _alternateRooms = <(int, int)>{
-    (14, 3),
     (17, 0),
     (21, 3),
     (23, 1),
     (29, 1),
     (34, 1),
     (36, 0),
-    (38, 4),
   };
   static const _quietRooms = <(int, int)>{
     (4, 1),
@@ -255,15 +255,19 @@ class JourneyChapter extends Chapter {
 
   List<PuzzleRoom> _buildRooms() {
     final result = <PuzzleRoom>[];
+    // Where the next room's ground begins.
     double x = 4;
     for (final (i, kind) in routes[number]!.indexed) {
       final length = roomLength(kind);
+      final lead = PuzzleRoom.leadIn[kind] ?? 0;
+      x -= lead;
       result.add(
         PuzzleRoom(
           kind,
           x,
           floor: floorOf(i),
           length: length,
+          lead: lead,
           withWatcher: number == 37,
           variant: (number + i) % 3,
           alternateRoute: _alternateRooms.contains((number, i)),
@@ -276,6 +280,8 @@ class JourneyChapter extends Chapter {
   }
 
   late final rooms = _buildRooms();
+  @override
+  List<PuzzleRoom> get puzzleRooms => rooms;
   late final route = PuzzleRoute(this, rooms);
   @override
   double get width => rooms.last.end + 4;
@@ -284,7 +290,7 @@ class JourneyChapter extends Chapter {
   @override
   Vector2 get spawn => Vector2(2, 7 - GameConfig.playerHeight / 2);
   @override
-  List<double> get checkpointXs => [for (final room in rooms) room.x + 2];
+  List<double> get checkpointXs => [for (final room in rooms) room.start + 2];
   @override
   String get footing => number < 6 || number > 33 ? 'grass' : 'stone';
   @override
@@ -318,8 +324,8 @@ class JourneyChapter extends Chapter {
     for (var i = 0; i < rooms.length; i++) {
       final room = rooms[i];
       if (i > 0 && rooms[i - 1].floor != room.floor) {
-        point(room.x, rooms[i - 1].floor);
-        point(room.x + 3, room.floor);
+        point(room.start, rooms[i - 1].floor);
+        point(room.start + 3, room.floor);
       }
       for (final (at, up) in room.rise) {
         point(room.x + at, room.floor - up);

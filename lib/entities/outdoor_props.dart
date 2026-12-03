@@ -12,6 +12,7 @@ import '../render/light.dart';
 import '../world/stage.dart';
 import 'castle_props.dart';
 import 'player.dart';
+import '../render/trap_ink.dart';
 
 const Color _wood = Color(0xFF070605);
 const Color _iron = Color(0xFF050505);
@@ -592,9 +593,7 @@ class RockFall extends Component {
     super.onRemove();
   }
 
-  static final Paint _stone = Paint()
-    ..color = Palette.trapRed
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2);
+  static final Paint _stone = TrapInk.body;
 
   @override
   void render(Canvas canvas) {

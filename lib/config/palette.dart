@@ -103,6 +103,11 @@ abstract final class Palette {
   /// The controls' white icons (at the player's chosen opacity).
   static const Color controlGlyph = Color(0x73FFFFFF);
 
-  /// The soft shadow under each control's icon, so it reads on bright fog.
-  static const Color controlShadow = Color(0xFF000000);
+  /// The dark glass of a play button, resting and held.
+  static const Color controlGlass = Color(0xFF07080A);
+  static const Color controlGlassPressed = Color(0xFF2A2C30);
+
+  /// A play button's rim and icon.
+  static const Color controlRim = Color(0xFFE8E4DA);
+  static const Color controlIcon = Color(0xFFEDEAE3);
 }

@@ -29,8 +29,12 @@ class ChapterBackdrop extends Component {
   final List<BackdropDrawable> Function() props;
   Image? _atlas;
   double? _ground;
-  final Paint _paint = Paint()..filterQuality = FilterQuality.low;
-  final Paint _fill = Paint()..color = const Color(0xFF414141);
+  late final Paint _paint = Paint()
+    ..filterQuality = FilterQuality.low
+    ..colorFilter = plan.grade;
+  late final Paint _fill = Paint()
+    ..color = const Color(0xFF414141)
+    ..colorFilter = plan.grade;
   final List<Rect> _panels = [];
 
   bool get hasArtwork => _atlas != null;

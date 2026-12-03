@@ -512,13 +512,6 @@ class Stalker {
     }
   }
 
-  /// A sound at [x] (a bell): he goes to look, and stays a while.
-  void investigate(double x) {
-    awake = true;
-    _lastSeenX = x;
-    _searchTime = 4 + (x - vampire.x).abs() / math.max(speed, .1);
-  }
-
   /// Back to how he was, at [x] (after a death undid the boy's work).
   void reset(double x) {
     awake = false;

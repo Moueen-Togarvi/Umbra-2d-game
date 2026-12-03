@@ -353,9 +353,14 @@ class CharacterRig {
   /// A child at rest stands on softly bent knees, never locked straight.
   static const double _standingHipY = 0.195;
 
-  /// How far the hips come down crouched, and sitting (the seat on the
-  /// ground), as fractions of height.
-  static const double crouchDrop = 0.06, sitDrop = 0.22;
+  /// How far the hips come down sitting (the seat on the ground), as a
+  /// fraction of height. Crouching is set by [crouchStyle].
+  static const double sitDrop = 0.22;
+
+  /// How he holds himself crouched: see [CrouchStyle]. The user chose
+  /// [CrouchStyle.sneak] from samples on 2026-11-24.
+  static const CrouchStyle crouchStyle = CrouchStyle.sneak;
+  static double get crouchDrop => crouchStyle.drop;
 
   /// Where the shoulder line (top of the torso) is for a given lean.
   static Vector2 _rotate(Vector2 v, double angle) {
@@ -480,7 +485,10 @@ class CharacterRig {
     hipY = math.max(hipY, pose.hipFloor ?? footFloor);
     // Standing, the knees never fold past this; crouched or sitting, the
     // seat comes right down.
-    hipY = math.min(hipY, 0.36 + math.max(pose.crouch * 0.07, pose.sit * 0.11));
+    hipY = math.min(
+      hipY,
+      0.36 + math.max(pose.crouch * crouchStyle.hipRoom, pose.sit * 0.11),
+    );
 
     // Forward lean, in radians: into the run, into a push, over bent knees
     // on landing, and back against a skid (a negative bodyLean).
@@ -505,7 +513,7 @@ class CharacterRig {
         0.32 * math.sin(math.pi * pose.climb.clamp(0.0, 1.0)) +
         // Bent over, crouched: the back, not the knees, takes him down. A
         // little hunched over the knees, sitting.
-        pose.crouch * 0.95 +
+        pose.crouch * crouchStyle.lean +
         pose.sit * 0.10;
 
     // Hands on a crate or rope must not be dragged away by the lean. Find
@@ -569,7 +577,7 @@ class CharacterRig {
         pose.hardLanding * 0.2 +
         pose.sit * 0.05 -
         // Bent over, he still looks ahead, not at the ground.
-        pose.crouch * 0.45;
+        pose.crouch * crouchStyle.headUp;
     points[RigJoint.head] = neck + _rotate(Vector2(0.026, -0.14), headTilt);
 
     for (final front in const [false, true]) {
@@ -681,9 +689,20 @@ class CharacterRig {
       // Hanging with nothing to hold: reach straight up.
       angle = _mix(angle, math.pi - 0.12, pose.hanging);
       bend = _mix(bend, 0.08, pose.hanging);
-      // Crouched: the arms hang forward, low, by the knees.
-      angle = _mix(angle, 0.30, pose.crouch * (1 - armAir));
-      bend = _mix(bend, 0.70, pose.crouch * (1 - armAir));
+      // Crouched: the arms as the style holds them, keeping a little of
+      // the walking swing if it says so.
+      final double crouchArms =
+          pose.crouch * (1 - armAir) * (1 - crouchStyle.keepSwing);
+      angle = _mix(
+        angle,
+        front ? crouchStyle.frontArm : crouchStyle.backArm,
+        crouchArms,
+      );
+      bend = _mix(
+        bend,
+        front ? crouchStyle.frontBend : crouchStyle.backBend,
+        crouchArms,
+      );
 
       final elbow =
           shoulder + Vector2(math.sin(angle), math.cos(angle)) * upperArm;
@@ -758,4 +777,45 @@ class CharacterRig {
     final double t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
     return t * t * (3 - 2 * t);
   }
+}
+
+/// How the boy holds himself crouched (all at full crouch; the pose blends
+/// in from standing). Angles in radians: [lean] is the back bent forward,
+/// [headUp] how far he lifts his head against it to look ahead, arm angles
+/// from hanging straight down (forward positive) with the elbow [bend]s.
+/// [drop] lowers the hips and [hipRoom] lets them sit that low.
+class CrouchStyle {
+  const CrouchStyle({
+    required this.name,
+    required this.lean,
+    required this.drop,
+    required this.hipRoom,
+    required this.headUp,
+    required this.frontArm,
+    required this.frontBend,
+    required this.backArm,
+    required this.backBend,
+    this.keepSwing = 0,
+  });
+
+  final String name;
+  final double lean, drop, hipRoom, headUp;
+  final double frontArm, frontBend, backArm, backBend;
+
+  /// How much of the walking arm swing stays while creeping.
+  final double keepSwing;
+
+  /// Knees well bent, back only half over, hands drawn in to the chest.
+  static const sneak = CrouchStyle(
+    name: 'sneak',
+    lean: .45,
+    drop: .13,
+    hipRoom: .14,
+    headUp: .2,
+    frontArm: .35,
+    frontBend: 1.7,
+    backArm: .15,
+    backBend: 1.6,
+    keepSwing: .2,
+  );
 }

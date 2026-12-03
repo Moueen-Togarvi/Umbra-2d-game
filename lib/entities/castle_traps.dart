@@ -11,6 +11,7 @@ import '../render/culling.dart';
 import '../world/footprint.dart';
 import '../world/stage.dart';
 import 'player.dart';
+import '../render/trap_ink.dart';
 
 const Color _black = Color(0xFF060606);
 
@@ -153,13 +154,11 @@ class TimedHazardRow extends Component
     }
   }
 
-  static final Paint _stone = Paint()
-    ..color = Palette.trapRed
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2);
+  static final Paint _stone = TrapInk.body;
   static final Paint _chain = Paint()
-    ..color = Palette.trapRed
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2)
+    ..color = TrapInk.body.color
     ..strokeWidth = 0.05;
+  static final Paint _bladeEdge = TrapInk.edge(0.06);
   static final Paint _fireOuter = Paint()
     ..color = Palette.trapGlow
     ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5);
@@ -190,6 +189,13 @@ class TimedHazardRow extends Component
               ..close(),
             _stone,
           );
+          // The cutting edge: red.
+          canvas.drawPath(
+            Path()
+              ..moveTo(-0.72, -0.07)
+              ..quadraticBezierTo(0, 0.72, 0.72, -0.07),
+            _bladeEdge,
+          );
           canvas.restore();
         case HazardStyle.crusher:
           final double bottom = ceiling + 0.9 + (floor - ceiling - 0.9) * o;
@@ -207,6 +213,20 @@ class TimedHazardRow extends Component
             Rect.fromLTRB(x - hw, bottom - 1.2, x + hw, bottom),
             _stone,
           );
+          // Teeth along its foot, what crushes: red.
+          final int teeth = math.max(3, (width / 0.22).round());
+          final double step = width / teeth;
+          for (var k = 0; k < teeth; k++) {
+            final double tx = x - hw + step * (k + .5);
+            canvas.drawPath(
+              Path()
+                ..moveTo(tx - step * .42, bottom)
+                ..lineTo(tx, bottom + .16)
+                ..lineTo(tx + step * .42, bottom)
+                ..close(),
+              TrapInk.tip,
+            );
+          }
         case HazardStyle.hands:
           // The lid in the floor, and the arm out of it, reaching.
           canvas.drawRect(
@@ -227,6 +247,26 @@ class TimedHazardRow extends Component
                   ..lineTo(x + dx + 0.07, floor)
                   ..close(),
                 _stone,
+              );
+              // The claws: red.
+              final knuckle = Offset(x + dx * 1.3, top + 0.12);
+              canvas.drawPath(
+                TrapInk.point(
+                  Offset(x + dx * 1.5 - 0.12, top),
+                  Offset(x + dx * 1.3 - 0.05, top + 0.25),
+                  knuckle,
+                  part: .5,
+                ),
+                TrapInk.tip,
+              );
+              canvas.drawPath(
+                TrapInk.point(
+                  Offset(x + dx * 1.5 + 0.1, top - 0.02),
+                  knuckle,
+                  Offset(x + dx * 1.3 + 0.07, top + 0.28),
+                  part: .5,
+                ),
+                TrapInk.tip,
               );
             }
           }
@@ -767,13 +807,13 @@ class ArrowTrap extends Component
     }
   }
 
-  static final Paint _wire = Paint()
-    ..color = Palette.trapEdge
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.8)
-    ..strokeWidth = 0.015;
-  static final Paint _iron = Paint()
-    ..color = Palette.trapRed
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2);
+  // The wire sets it off, so it is the red part; pegs, slot and shafts
+  // black, arrowheads red.
+  static final Paint _wire = TrapInk.edge(0.03);
+  static final Paint _iron = TrapInk.body;
+  static final Paint _shaft = Paint()
+    ..color = TrapInk.body.color
+    ..strokeWidth = 0.04;
 
   @override
   void render(Canvas canvas) {
@@ -782,11 +822,11 @@ class ArrowTrap extends Component
       final double w = wires[i];
       // Two pegs, and the wire between, slack once it has been caught.
       canvas.drawRect(
-        Rect.fromLTRB(w - 0.06, floor - 0.32, w - 0.02, floor),
+        Rect.fromLTRB(w - 0.09, floor - 0.36, w - 0.02, floor),
         _iron,
       );
       canvas.drawRect(
-        Rect.fromLTRB(w + 0.02, floor - 0.32, w + 0.06, floor),
+        Rect.fromLTRB(w + 0.02, floor - 0.36, w + 0.09, floor),
         _iron,
       );
       final double y = floor - (_tripped[i] ? 0.05 : 0.25);
@@ -811,15 +851,15 @@ class ArrowTrap extends Component
       canvas.drawLine(
         Offset(a, floor - height),
         Offset(a + 0.7, floor - height),
-        _iron..strokeWidth = 0.04,
+        _shaft,
       );
       canvas.drawPath(
         Path()
-          ..moveTo(a - 0.12, floor - height)
-          ..lineTo(a, floor - height - 0.05)
-          ..lineTo(a, floor - height + 0.05)
+          ..moveTo(a - 0.14, floor - height)
+          ..lineTo(a, floor - height - 0.06)
+          ..lineTo(a, floor - height + 0.06)
           ..close(),
-        _iron,
+        TrapInk.tip,
       );
     }
   }

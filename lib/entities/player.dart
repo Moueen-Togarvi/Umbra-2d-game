@@ -23,7 +23,7 @@ import '../story/figures.dart' show Calm;
 import '../world/stage.dart' show StageCues;
 
 /// What he does with himself while standing about.
-enum IdleAction { none, lookUp, lookBack, shiftFeet }
+enum IdleAction { none, lookUp, lookBack }
 
 /// One stable capsule owns locomotion. Constraint interactions may take over;
 /// ragdoll explicitly disables the capsule until safe recovery has completed.
@@ -97,7 +97,6 @@ class Player extends BodyComponent {
   DeathCause _deathCause = DeathCause.impact;
   DeathCause get deathCause => _deathCause;
   double _respawnGrace = 0;
-  bool get isRespawnProtected => _respawnGrace > 0;
   Vector2? _deathPush;
   bool _grounded = false;
   double _enemyInvulnerability = 0;
@@ -150,6 +149,9 @@ class Player extends BodyComponent {
   int _teeters = 0;
   final Vector2 _teeterLip = Vector2.zero();
   double _supportSlope = 0;
+
+  /// tan 22°: the steepest ground he is held still on when standing.
+  static const double _holdSlopeLimit = 0.404;
   double _supportY = 0;
   Vector2 _supportVelocity = Vector2.zero();
   double _timeSinceGrounded = double.infinity;
@@ -591,6 +593,7 @@ class Player extends BodyComponent {
       jumpPressed: jumpPressed,
       downHeld: _intent.isDownHeld,
       upHeld: _intent.isUpHeld,
+      jumped: _jumping,
     );
     if (interactions.controlsMotion) {
       _grounded = false;
@@ -704,6 +707,33 @@ class Player extends BodyComponent {
     // with a heavy crate or external body still resist the controller.
     final double drive = (newX - measuredVelocity.x) * body.mass;
     body.applyLinearImpulse(Vector2(drive, 0));
+    // Standing on a slope with nothing held: the frictionless capsule is
+    // pushed sideways by the ground's normal force every step, and he crept
+    // downhill about a centimetre a second, stepping to catch up with his
+    // own feet. Cancel that push so he stands still.
+    if (_grounded &&
+        axis == 0 &&
+        !_sliding &&
+        !_steppingBack &&
+        _dashTime <= 0 &&
+        support != null &&
+        support.shape.body.type != BodyType.dynamic &&
+        interactions.mode == InteractionMode.none &&
+        (measuredVelocity.x - supportX).abs() < 0.4 &&
+        // Only on walkable ramps (built near 18°): on the way into a steep
+        // bank he must still creep over its brow and slide.
+        _supportSlope.abs() < _holdSlopeLimit) {
+      final double s = _supportSlope;
+      body.applyForce(
+        Vector2(
+          -body.mass *
+              GameConfig.gravityMetersPerSecondSquared *
+              s /
+              (1 + s * s),
+          0,
+        ),
+      );
+    }
     // His feet push back on what they stand on, as hard as it pushes him:
     // running on a plank, a crate or the floor of a hanging cage moves it.
     if (support != null &&
@@ -1228,17 +1258,13 @@ class Player extends BodyComponent {
       if (_idleBag.isEmpty) {
         final last = _lastIdleAction;
         _idleBag
-          ..addAll(const [
-            IdleAction.lookUp,
-            IdleAction.lookBack,
-            IdleAction.shiftFeet,
-          ])
+          // Never a shuffle of the feet: standing, they stay planted.
+          ..addAll(const [IdleAction.lookUp, IdleAction.lookBack])
           ..shuffle(_idleRandom);
         if (_idleBag.last == last) _idleBag.insert(0, _idleBag.removeLast());
       }
       _idleAction = _idleBag.removeLast();
       _idleActionTime = 0;
-      if (_idleAction == IdleAction.shiftFeet) _feet.shiftStance();
     }
     if (_idleAction != IdleAction.none) {
       _idleActionTime += dt;

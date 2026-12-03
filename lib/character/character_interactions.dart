@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flame_forge2d/flame_forge2d.dart';
 
 import '../entities/physics_props.dart';
+import '../entities/water_props.dart' show Coffin, FloatingLog;
 import '../config/game_config.dart';
 import '../physics/shape_clearance.dart';
 import 'character_rig.dart';
@@ -71,6 +72,7 @@ class CharacterInteractions {
   /// so the child does not catch the same hold again on the way down.
   double _catchCooldown = 0;
   static const double _catchCooldownSeconds = 0.4;
+  double _hopCooldown = 0;
 
   bool get controlsMotion =>
       mode == InteractionMode.hanging ||
@@ -180,9 +182,11 @@ class CharacterInteractions {
     required bool jumpPressed,
     bool downHeld = false,
     bool upHeld = false,
+    bool jumped = false,
   }) {
     releasedThisStep = false;
     _catchCooldown = math.max(0, _catchCooldown - dt);
+    _hopCooldown = math.max(0, _hopCooldown - dt);
     if (!interactHeld) _requireInteractRelease = false;
     pushResistanceBody = null;
     _pushGrip = null;
@@ -297,6 +301,8 @@ class CharacterInteractions {
         return;
       }
       if (axis * facing >= 0 && _grabLedge(facing)) return;
+      // Only in a jump he made: walking off an edge is a fall, not a hop.
+      if (jumped && axis * facing > 0.3) _hopOnto(facing);
     }
 
     if (grounded && axis != 0) {
@@ -327,7 +333,10 @@ class CharacterInteractions {
   bool canGrabCrate(double facing) =>
       mode == InteractionMode.pulling ||
       (playerBody.isValid &&
-          _crateInReach(facing, width / 2 + GameConfig.pushBraceMeters + 0.06) !=
+          _crateInReach(
+                facing,
+                width / 2 + GameConfig.pushBraceMeters + 0.06,
+              ) !=
               null);
 
   RayHit? _crateInReach(double direction, double reach) {
@@ -473,6 +482,99 @@ class CharacterInteractions {
     final double step = math.min(delta.length, _ropePullSpeed * dt);
     hold.add(delta.normalized() * step);
     _attachRopeHand();
+  }
+
+  /// The most a box or step's top may stand above his feet for a jump at
+  /// it to carry him on up, metres.
+  static const double hopReach = 0.6;
+
+  /// The tallest thing (top above the ground in front of it) a hop carries
+  /// him onto, metres; anything taller he must catch by its edge.
+  static const double hopMaxHeight = 1.25;
+
+  /// Jumping at a crate about as tall as the jump: at the top
+  /// of the jump, steering into it with its top a little above his feet,
+  /// he is carried up and over its edge instead of bumping off the corner.
+  /// It changes only his own velocity, so a light crate is not shoved, and
+  /// it never lifts him onto anything taller than [hopReach] above his feet
+  /// (those he catches and climbs, see [_grabLedge]).
+  bool _hopOnto(double facing) {
+    if (_hopCooldown > 0) return false;
+    final Vector2 velocity = playerBody.linearVelocity;
+    final position = playerBody.position;
+    final double feet = position.y + height / 2;
+    final wall = _solidRay(
+      Vector2(position.x, feet - 0.1),
+      Vector2(facing * (width / 2 + 0.3), 0),
+    );
+    // Boxes on the ground only (crates, carts): walls and banks are caught
+    // by their edge and climbed, things afloat (a log, a coffin) are boarded
+    // with care, and other props have their own rules.
+    final Object? box = wall?.shape.body.userData;
+    if (wall == null ||
+        wall.normal.x * facing > -0.7 ||
+        box is! PhysicsCrate ||
+        box is FloatingLog ||
+        box is Coffin) {
+      return false;
+    }
+    final top = _solidRay(
+      Vector2(wall.point.x + facing * 0.12, feet - hopReach - 0.05),
+      Vector2(0, hopReach + 0.1),
+    );
+    if (top == null ||
+        top.shape.body != wall.shape.body ||
+        top.normal.y > -0.9) {
+      return false;
+    }
+    final double rise = feet - top.point.y;
+    if (rise <= 0.01 || rise > hopReach) return false;
+    // Only things about as tall as the jump (a crate, a step): a taller
+    // bank is caught by its edge and climbed, as in LIMBO.
+    final floor = _solidRay(
+      Vector2(wall.point.x - facing * 0.06, top.point.y + 0.05),
+      Vector2(0, hopMaxHeight + 0.6),
+    );
+    if (floor == null || floor.point.y - top.point.y > hopMaxHeight) {
+      return false;
+    }
+    final stand = Vector2(
+      wall.point.x + facing * (width / 2 + 0.1),
+      top.point.y - height / 2 - 0.03,
+    );
+    if (!_clearAt(stand)) return false;
+    // Up by enough to clear the edge by a few centimetres, and on over it.
+    // Against its face, straight up and only a nudge forward (no shove for
+    // a light crate); a step away, high enough to clear the edge before he
+    // reaches the face, so he never bumps its upper corner and tips it.
+    // Already rising fast enough, nothing changes.
+    final double g = GameConfig.gravityMetersPerSecondSquared;
+    final double clear = rise + 0.08;
+    final double apex = math.sqrt(2 * g * clear);
+    final double gap = math.max(
+      0,
+      (wall.point.x - position.x) * facing - width / 2,
+    );
+    final double forward;
+    final double needed;
+    if (gap < 0.06) {
+      forward = 0.4;
+      needed = apex * 1.05;
+    } else {
+      // Slowed a little, so he comes down on its top, not past it.
+      forward = (velocity.x * facing).clamp(1.2, 1.4).toDouble();
+      final double t = gap / forward;
+      needed = math.min(
+        math.sqrt(2 * g * (clear + 0.15)),
+        math.max(apex, clear / t + 0.5 * g * t),
+      );
+    }
+    playerBody.linearVelocity = Vector2(
+      facing * forward,
+      math.min(velocity.y, -needed),
+    );
+    _hopCooldown = 0.35;
+    return true;
   }
 
   bool _grabLedge(double facing) {

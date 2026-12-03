@@ -96,7 +96,6 @@ class CageChapter extends Chapter {
     'part1/ch3_bones.png',
     'part1/ch3_winch.png',
     'part1/ch3_hanging_chains.png',
-    'part1/ch3_tunnel_mouth.png',
   ];
 
   late final HangingCage cell;
@@ -252,15 +251,6 @@ class CageChapter extends Chapter {
         fog: 0.12,
         flip: true,
         priority: -20,
-      ),
-      SceneryProp(
-        'part1/ch3_tunnel_mouth.png',
-        x: 117.5,
-        baseY: g(117.5) + 0.4,
-        height: 5.2,
-        depth: 0.96,
-        fog: 0.16,
-        priority: -30,
       ),
       WatchingEyes(
         x: 25,

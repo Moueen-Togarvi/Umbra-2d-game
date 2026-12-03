@@ -9,6 +9,53 @@ import 'package:flame/game.dart' show FlameGame;
 import '../config/palette.dart';
 import 'figures.dart';
 
+/// How the cottage is dressed: its door, a colour grade over the wall art
+/// and how bright its windows glow. Chosen 2026-11-23: [midnight].
+class CottageStyle {
+  const CottageStyle({
+    required this.name,
+    this.door = const Color(0xFF323435),
+    this.seam = const Color(0xFF1E2021),
+    this.metal = const Color(0xFF1A1A1C),
+    this.handle = const Color(0xFF2A2A2C),
+    this.planks = 0,
+    this.grade,
+    this.glow = 1,
+    this.edgeLight = .5,
+  });
+
+  final String name;
+
+  /// The door's paint or wood, the dark seams between its planks, its iron
+  /// straps and its ring pull. With no planks it is one flat panel.
+  final Color door, seam, metal, handle;
+  final int planks;
+
+  /// Laid over the cottage art; null leaves it as baked.
+  final ColorFilter? grade;
+
+  /// Window and lamp brightness, and the light round a shut door's edges.
+  final double glow, edgeLight;
+
+  /// Old midnight-blue paint on planks and a brass ring pull; the walls in
+  /// the main menu's cool blue-grey mist.
+  static const midnight = CottageStyle(
+    name: 'midnight',
+    door: Color(0xFF2F3C4E),
+    seam: Color(0xFF151C26),
+    metal: Color(0xFF15181D),
+    handle: Color(0xFFB8914E),
+    planks: 4,
+    grade: ColorFilter.matrix(<double>[
+      .86, 0, 0, 0, 4, //
+      0, .92, 0, 0, 8, //
+      0, 0, 1.02, 0, 18, //
+      0, 0, 0, 1, 0,
+    ]),
+    edgeLight: .5,
+  );
+}
+
 /// The boy's home: the baked cottage silhouette with its lamp lit inside.
 ///
 /// The art has its windows and doorway cut out (see the bake config), and
@@ -20,8 +67,14 @@ import 'figures.dart';
 /// The cottage sits in the play plane but a breath of fog lighter than the
 /// boy, so his silhouette reads against its wall.
 class Cottage extends Component {
-  Cottage({required this.centreX, required this.groundY, this.height = 8.6})
-    : super(priority: -6);
+  Cottage({
+    required this.centreX,
+    required this.groundY,
+    this.height = 8.6,
+    this.style = CottageStyle.midnight,
+  }) : super(priority: -6);
+
+  final CottageStyle style;
 
   static const String art = 'part1/ch1_cottage_v2.png';
 
@@ -94,7 +147,9 @@ class Cottage extends Component {
   Image? _art;
   CameraComponent? _camera;
   final Paint _paint = Paint();
-  final Paint _image = Paint()..filterQuality = FilterQuality.medium;
+  late final Paint _image = Paint()
+    ..filterQuality = FilterQuality.medium
+    ..colorFilter = style.grade;
 
   /// Throws the door open, as from a running push.
   void burstOpen() {
@@ -139,6 +194,7 @@ class Cottage extends Component {
   /// The lamp as it flickers now.
   double get _flame =>
       lamp *
+      style.glow *
       (0.9 +
           0.06 * math.sin(_time * 7.3) * math.sin(_time * 2.1 + 0.6) +
           0.04 * math.sin(_time * 17.9));
@@ -291,27 +347,84 @@ class Cottage extends Component {
 
   void _door(Canvas canvas) {
     final Rect d = door;
-    final double c = math.cos(doorAngle), s = math.sin(doorAngle);
+    final double c = math.cos(doorAngle), sn = math.sin(doorAngle);
     // The free edge comes towards the camera as it opens, so it looks a
     // little taller, and the panel narrows to its edge at a right angle.
-    final double grow = 1 + 0.1 * s;
+    final double grow = 1 + 0.1 * sn;
     final double hx = d.left;
     final double fx = hx + d.width * c;
     final double mid = d.center.dy;
     final double half = d.height / 2;
-    _paint.color = const Color(0xFF323435);
-    canvas.drawPath(
-      Path()
-        ..moveTo(hx, d.top)
-        ..lineTo(fx, mid - half * grow)
-        ..lineTo(fx, mid + half * grow)
-        ..lineTo(hx, d.bottom)
-        ..close(),
-      _paint,
-    );
+    // A point on the panel: u from hinge (0) to free edge (1), v from top
+    // (0) to bottom (1).
+    Offset at(double u, double v) {
+      final double top = d.top + (mid - half * grow - d.top) * u;
+      final double bottom = d.bottom + (mid + half * grow - d.bottom) * u;
+      return Offset(hx + (fx - hx) * u, top + (bottom - top) * v);
+    }
+
+    Path quad(double u0, double v0, double u1, double v1) => Path()
+      ..moveTo(at(u0, v0).dx, at(u0, v0).dy)
+      ..lineTo(at(u1, v0).dx, at(u1, v0).dy)
+      ..lineTo(at(u1, v1).dx, at(u1, v1).dy)
+      ..lineTo(at(u0, v1).dx, at(u0, v1).dy)
+      ..close();
+
+    _paint.color = style.door;
+    canvas.drawPath(quad(0, 0, 1, 1), _paint);
+    if (style.planks > 0 && (fx - hx).abs() > .02) {
+      // Weathering: lighter near the top, darker at the foot.
+      _paint.color = const Color(0xFFFFFFFF);
+      _paint.shader = Gradient.linear(
+        at(.5, 0),
+        at(.5, 1),
+        [
+          const Color(0x1FFFFFFF),
+          const Color(0x00000000),
+          const Color(0x33000000),
+        ],
+        const [0, .45, 1],
+      );
+      canvas.drawPath(quad(0, 0, 1, 1), _paint);
+      _paint.shader = null;
+      // The seams between the planks, and a faint grain inside each.
+      final double seam = .018;
+      for (var i = 1; i < style.planks; i++) {
+        final double u = i / style.planks;
+        _paint.color = style.seam;
+        canvas.drawPath(quad(u - seam / 2, 0, u + seam / 2, 1), _paint);
+      }
+      _paint.color = style.seam.withValues(alpha: .35);
+      for (var i = 0; i < style.planks; i++) {
+        final double u = (i + .5) / style.planks;
+        canvas.drawPath(quad(u - .003, .08, u + .003, .9), _paint);
+      }
+      // Two iron straps from the hinge, each ending in a rounded tip.
+      for (final v in const [.2, .78]) {
+        _paint.color = style.metal;
+        canvas.drawPath(quad(0, v - .022, .72, v + .022), _paint);
+        canvas.drawCircle(at(.72, v), d.height * .03, _paint);
+        // Nail heads along it.
+        _paint.color = style.handle.withValues(alpha: .7);
+        for (final u in const [.12, .36, .6]) {
+          canvas.drawCircle(at(u, v), d.height * .008, _paint);
+        }
+      }
+      // The ring pull by the free edge.
+      final Offset ring = at(.84, .52);
+      _paint
+        ..color = style.handle
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = d.height * .012;
+      canvas.drawCircle(ring.translate(0, d.height * .03), d.height * .034, _paint);
+      _paint.style = PaintingStyle.fill;
+      canvas.drawCircle(ring, d.height * .014, _paint);
+    }
     // Light round the edges of a shut door.
     if (doorAngle < 0.05) {
-      _paint.color = Palette.lampAmber.withValues(alpha: 0.5 * _flame);
+      _paint.color = Palette.lampAmber.withValues(
+        alpha: (style.edgeLight * _flame).clamp(0.0, 1.0),
+      );
       canvas.drawRect(
         Rect.fromLTRB(d.right - 0.012, d.top + 0.02, d.right, d.bottom),
         _paint,

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import '../chapters/chapter.dart';
@@ -104,6 +105,7 @@ class ChapterDirector {
     _setCard(0, onBlack: false);
     unawaited(progress.enter(0));
     first.onCheckpoint = (id) => progress.saveCheckpoint(first.id, id);
+    _followRun(first);
     first.startStory();
     _playing = true;
     _then(_Wait(1.2));
@@ -137,6 +139,7 @@ class ChapterDirector {
         final active = chapter;
         if (active != null) {
           active.onCheckpoint = (id) => progress.saveCheckpoint(active.id, id);
+          _followRun(active);
           if (resume && progress.checkpoint != null) {
             active.resumeAt(progress.checkpoint!);
           } else {
@@ -201,7 +204,31 @@ class ChapterDirector {
     await game.returnToTitle();
   }
 
+  /// The run's fireflies carry over from the save (a Continue), and each
+  /// one taken is written into it.
+  void _followRun(Chapter active) {
+    active.fireflyCollected.addAll(progress.runFireflies);
+    active.onFirefly = progress.runFireflies.add;
+  }
+
+  /// How the chapter just finished went, for the results screen.
+  ChapterResult? lastResult;
+
   void _completeChapter() {
+    final fireflies = progress.runFireflies.length;
+    final deaths = progress.runDeaths;
+    final earned =
+        1 +
+        (fireflies >= 4 ? 1 : 0) +
+        (deaths <= ChapterResult.fewDeaths ? 1 : 0);
+    lastResult = ChapterResult(
+      fireflies: fireflies,
+      deaths: deaths,
+      seconds: progress.runSeconds,
+      stars: earned,
+      best: math.max(earned, progress.starsFor(index)),
+    );
+    unawaited(progress.recordStars(index, earned));
     _playing = false;
     _awaitingChoice = true;
     game.intent.clear();
@@ -363,4 +390,22 @@ class _Await extends _Op {
   void start() => unawaited(work().whenComplete(() => _done = true));
   @override
   bool tick(double dt) => _done;
+}
+
+/// A finished chapter: what was found, how often he died, how long it took,
+/// and the stars that earned (and the best ever for it).
+class ChapterResult {
+  const ChapterResult({
+    required this.fireflies,
+    required this.deaths,
+    required this.seconds,
+    required this.stars,
+    required this.best,
+  });
+
+  final int fireflies, deaths, stars, best;
+  final double seconds;
+
+  /// The most deaths that still earn the third star.
+  static const int fewDeaths = 3;
 }

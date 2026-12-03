@@ -1,5 +1,32 @@
 /// Stable identity is independent of display position and save format.
 abstract final class CampaignCatalog {
+  /// Chapters whose painted background and chapter card are byte-for-byte
+  /// the same as an earlier chapter's: they load that chapter's files, so
+  /// each picture ships once. Keyed by chapter id, valued by the id whose
+  /// files they share.
+  static const Map<String, String> _sharedArt = {
+    'bone_pit': 'chainworks',
+    'shadow_gallery': 'chainworks',
+    'abandoned_ward': 'chainworks',
+    'servants_passage': 'crypt',
+    'bell_foundry': 'crypt',
+    'coffin_gallery': 'cage',
+    'halls': 'cage',
+    'children': 'cage',
+    'floodworks': 'caves',
+    'chandeliers': 'caves',
+    'drainways': 'caves',
+    'chase': 'drowned_quarry',
+    'clock_tower': 'drowned_quarry',
+    'furnace_passage': 'drowned_quarry',
+    'lower_castle': 'sluice_tunnels',
+    'organ_loft': 'sluice_tunnels',
+    'mill': 'sluice_tunnels',
+  };
+
+  /// The id whose background and chapter card files chapter [id] uses.
+  static String artId(String id) => _sharedArt[id] ?? id;
+
   static const ids = <String>[
     "home",
     "old_orchard",

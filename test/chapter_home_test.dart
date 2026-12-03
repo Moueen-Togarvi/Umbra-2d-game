@@ -6,6 +6,7 @@ import 'package:umbra/character/character_interactions.dart';
 import 'package:umbra/config/game_config.dart';
 import 'package:umbra/entities/weapon_pickup.dart';
 import 'package:umbra/game/umbra_game.dart';
+import 'package:umbra/render/scenery.dart';
 import 'package:umbra/story/progress_store.dart';
 import 'package:umbra/story/vampire.dart';
 
@@ -88,6 +89,29 @@ void main() {
     expect(reach, 1);
     expect(home.player.body.position.x, greaterThan(14));
     expect(home.cameraFocus, isNull, reason: 'the camera follows him again');
+  });
+
+  testWidgets('the yard gives each thing its own ground', (tester) async {
+    final game = await boot(tester);
+    step(game, 3);
+    final home = game.stage! as HomeChapter;
+    final xs = <String, double>{
+      for (final p in home.descendants().whereType<SceneryProp>())
+        if (p.depth >= .85 && p.x < 60) p.image: p.x,
+      'stump': UmbraGame.swordStumpX,
+      'dummy': UmbraGame.dummyX,
+      'pouch': UmbraGame.starPouchX,
+    };
+    final names = xs.keys.toList();
+    for (var a = 0; a < names.length; a++) {
+      for (var b = a + 1; b < names.length; b++) {
+        expect(
+          (xs[names[a]]! - xs[names[b]]!).abs(),
+          greaterThan(1.6),
+          reason: '${names[a]} and ${names[b]} crowd one spot',
+        );
+      }
+    }
   });
 
   testWidgets('Chapter 1 always teaches the sword and stars again', (

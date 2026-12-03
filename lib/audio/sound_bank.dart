@@ -34,6 +34,8 @@ abstract final class SoundBank {
     'hit': 2,
     'kill': 2,
     'dash': 2,
+    'bat': 2,
+    'chime': 2,
   };
 
   /// Effects too long for Android's low-latency pool.

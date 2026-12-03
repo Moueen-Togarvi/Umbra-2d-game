@@ -10,11 +10,16 @@ import '../render/culling.dart';
 import '../world/footprint.dart';
 import '../world/stage.dart';
 import 'player.dart';
+import '../render/trap_ink.dart';
 
 /// What stands on or moves through a patch of ground: the boy, or a prop
 /// he moves (a crate, a log). Polled rather than sensed, so it finds
 /// crates, which do not take part in sensor events.
-Iterable<Body> _bodiesIn(Component from, Rect zone) {
+/// The moving bodies in [zone]. With [exact], a body counts only if one of
+/// its shapes' own bounds overlaps the zone: the broad query alone uses
+/// padded bounds that reach ahead of a running body, which killed the boy
+/// before he touched a trap.
+Iterable<Body> _bodiesIn(Component from, Rect zone, {bool exact = false}) {
   final game = from.findGame();
   if (game is! Forge2DGame) return const [];
   final shapes = game.world.physicsWorld.overlapAabb(
@@ -26,8 +31,20 @@ Iterable<Body> _bodiesIn(Component from, Rect zone) {
   );
   return {
     for (final s in shapes)
-      if (s.isValid && !s.isSensor && s.body.type == BodyType.dynamic) s.body,
+      if (s.isValid &&
+          !s.isSensor &&
+          s.body.type == BodyType.dynamic &&
+          (!exact || _tightOverlap(s, zone)))
+        s.body,
   };
+}
+
+bool _tightOverlap(Shape shape, Rect zone) {
+  final box = shape.aabb;
+  return box.lowerBound.x < zone.right &&
+      box.upperBound.x > zone.left &&
+      box.lowerBound.y < zone.bottom &&
+      box.upperBound.y > zone.top;
 }
 
 /// A hunter's trap set in the grass: iron jaws lying open. The boy's foot
@@ -46,9 +63,17 @@ class BearTrap extends Component with OffScreenCulling implements HasFootprint {
   bool sprung = false;
   double _shut = 0;
 
+  /// Half the width that sets it off: the plate between the open jaws, not
+  /// their whole spread, so passing close by is safe.
+  static const double triggerHalf = 0.3;
+
   /// Where a foot or a crate sets it off.
-  Rect get zone =>
-      Rect.fromLTRB(x - half, groundY - rise - 0.05, x + half, groundY + 0.05);
+  Rect get zone => Rect.fromLTRB(
+    x - triggerHalf,
+    groundY - rise - 0.05,
+    x + triggerHalf,
+    groundY + 0.05,
+  );
 
   @override
   Rect get footprint => zone;
@@ -65,7 +90,7 @@ class BearTrap extends Component with OffScreenCulling implements HasFootprint {
       _shut = math.min(1, _shut + dt * 14);
       return;
     }
-    for (final body in _bodiesIn(this, zone)) {
+    for (final body in _bodiesIn(this, zone, exact: true)) {
       sprung = true;
       stage.cue('chain', at: Vector2(x, groundY), shake: 0.2);
       stage.cue('wood', weight: 0.6, at: Vector2(x, groundY));
@@ -77,9 +102,7 @@ class BearTrap extends Component with OffScreenCulling implements HasFootprint {
     }
   }
 
-  static final Paint _iron = Paint()
-    ..color = Palette.trapRed
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2);
+  static final Paint _iron = TrapInk.body;
   static final Paint _glint = Paint()
     ..color = Palette.trapEdge
     ..style = PaintingStyle.stroke
@@ -127,7 +150,8 @@ class BearTrap extends Component with OffScreenCulling implements HasFootprint {
           ..lineTo(side * -0.14, y)
           ..lineTo(0, y + 0.025)
           ..close();
-        canvas.drawPath(teeth, _iron);
+        // The teeth are what kill: red.
+        canvas.drawPath(teeth, TrapInk.tip);
       }
       canvas.drawLine(const Offset(0, 0), Offset(side * 0.03, -0.4), _glint);
       canvas.restore();
@@ -244,28 +268,52 @@ class StakeRow extends Component with OffScreenCulling implements HasFootprint {
     }
   }
 
-  static final Paint _wood = Paint()
-    ..color = Palette.trapRed
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2);
+  static final Paint _wood = Paint()..color = const Color(0xFF060708);
 
+  /// Sharpened stakes driven into the ground: black like everything he
+  /// touches, uneven, leaning, lashed to a rail near their feet, each point
+  /// red (see TrapInk).
   @override
   void render(Canvas canvas) {
     if (!isOnScreen(footprint.inflate(0.5))) return;
-    final int count = math.max(2, ((right - left) / 0.17).round());
+    final int count = math.max(3, ((right - left) / 0.15).round());
     final double step = (right - left) / count;
     for (var i = 0; i < count; i++) {
       final double x = left + step * (i + 0.5);
-      // Each a little different: height, lean.
-      final double h = high * (0.75 + 0.25 * math.sin(i * 2.7 + left));
-      final double lean = 0.05 * math.sin(i * 1.9 + left * 3);
+      // Each a little different: height, lean, thickness.
+      final double h = high * (0.72 + 0.28 * math.sin(i * 2.7 + left));
+      final double lean = 0.07 * math.sin(i * 1.9 + left * 3);
+      final double w = step * (0.3 + 0.06 * math.cos(i * 3.3));
+      final tip = Offset(x + lean, groundY - h);
       canvas.drawPath(
         Path()
-          ..moveTo(x - step * 0.32, groundY + 0.02)
-          ..lineTo(x + lean, groundY - h)
-          ..lineTo(x + step * 0.32, groundY + 0.02)
+          ..moveTo(x - w, groundY + 0.03)
+          ..lineTo(x - w + lean * 0.7, groundY - h * 0.72)
+          ..lineTo(tip.dx, tip.dy)
+          ..lineTo(x + w + lean * 0.7, groundY - h * 0.7)
+          ..lineTo(x + w, groundY + 0.03)
           ..close(),
         _wood,
       );
+      // The point is what kills: red.
+      canvas.drawPath(
+        TrapInk.point(
+          tip,
+          Offset(x - w + lean * 0.7, groundY - h * 0.72),
+          Offset(x + w + lean * 0.7, groundY - h * 0.7),
+        ),
+        TrapInk.tip,
+      );
     }
+    // The rail they are lashed to.
+    canvas.drawRect(
+      Rect.fromLTRB(
+        left - 0.06,
+        groundY - high * 0.3,
+        right + 0.06,
+        groundY - high * 0.3 + 0.05,
+      ),
+      _wood,
+    );
   }
 }

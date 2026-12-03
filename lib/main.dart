@@ -1,10 +1,17 @@
+import 'dart:async';
+
 import 'package:flame/game.dart';
 import 'package:flame_forge2d/flame_forge2d.dart' show initializeForge2D;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'config/game_settings.dart';
+import 'platform/cloud_save.dart';
+import 'platform/crazygames.dart';
+import 'platform/playables.dart';
 
+import 'chapters/campaign_catalog.dart';
 import 'chapters/chapters.dart';
 import 'config/palette.dart';
 import 'game/umbra_game.dart';
@@ -19,6 +26,12 @@ Future<void> main() async {
   // Required before touching SystemChrome: those calls go over a platform
   // channel, and the channel does not exist until the binding is initialised.
   WidgetsFlutterBinding.ensureInitialized();
+
+  // On CrazyGames the SDK is started first: its init also preloads the
+  // player's saves, which CloudSave.restore reads below. The loading report
+  // ends when the title is ready (TitleScreen).
+  await CrazyGames.init();
+  CrazyGames.loadingStart();
 
   // Use Flutter's bundled package asset directly instead of probing the
   // standalone Dart web path (which produces avoidable HTTP 404s).
@@ -45,6 +58,10 @@ Future<void> main() async {
   // again, rather than permanently giving up the space.
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
+  // On YouTube Playables or CrazyGames the saves come from the cloud (before anything reads
+  // the preferences), and the platform decides when there is sound.
+  await CloudSave.restore();
+
   final progress = await ProgressStore.load();
   // `--dart-define=UMBRA_UNLOCK_ALL=true` opens every chapter in the list,
   // for checking a later chapter on a device.
@@ -60,6 +77,31 @@ Future<void> main() async {
     progress: progress,
     settings: await GameSettings.load(),
     audioEnabled: true,
+  );
+
+  // The platform asks the game to stop when it is put away, and to be quiet
+  // when its audio is off. Nothing runs during the pause but the save.
+  Playables.onPause(() {
+    game.pauseGameplay();
+    unawaited(CloudSave.flush());
+  });
+  Playables.onAudioEnabledChange((enabled) {
+    game.settings.setPlatformMuted(!enabled);
+  });
+  game.settings.setPlatformMuted(!Playables.audioEnabled);
+  if (CrazyGames.active) {
+    // CrazyGames knows desktop from phone better than touch detection does
+    // (laptops have touchscreens): a desktop gets no touch buttons until a
+    // finger is actually used.
+    game.desktopDevice = CrazyGames.deviceType == 'desktop';
+    // CrazyGames' mute wins over the game's own volume settings.
+    void applyMute() => game.settings.setPlatformMuted(CrazyGames.muteAudio);
+    applyMute();
+    CrazyGames.onSettingsChange(applyMute);
+    _reportToCrazyGames(game, progress);
+  }
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => Playables.firstFrameReady(),
   );
 
   runApp(
@@ -96,7 +138,12 @@ Future<void> main() async {
               if (!didPop) game.backPressed();
             },
             child: Listener(
-              onPointerDown: (_) => game.unlockAudio(),
+              onPointerDown: (event) {
+                game.unlockAudio();
+                game.noteScreenInput(
+                  touch: event.kind == PointerDeviceKind.touch,
+                );
+              },
               child: GameWidget<UmbraGame>(
                 game: game,
                 loadingBuilder: (_) =>
@@ -117,4 +164,34 @@ Future<void> main() async {
       ),
     ),
   );
+}
+
+/// Tells CrazyGames when the player is actually playing (no title, pause or
+/// chapter-complete screen up, and the game running) and how much of the
+/// campaign is finished. Checked four times a second; only changes are sent.
+void _reportToCrazyGames(UmbraGame game, ProgressStore progress) {
+  var playing = false;
+  var percent = -1;
+  Timer.periodic(const Duration(milliseconds: 250), (_) {
+    final overlays = game.overlays;
+    final nowPlaying =
+        game.isLoaded &&
+        !game.paused &&
+        !overlays.isActive(ChapterDirector.titleOverlay) &&
+        !overlays.isActive(UmbraGame.pauseOverlay) &&
+        !overlays.isActive(ChapterDirector.completeOverlay);
+    if (nowPlaying != playing) {
+      playing = nowPlaying;
+      playing ? CrazyGames.gameplayStart() : CrazyGames.gameplayStop();
+    }
+    final total = CampaignCatalog.ids.length;
+    final finished = progress.stars.keys
+        .where(CampaignCatalog.ids.contains)
+        .length;
+    final nowPercent = total == 0 ? 0 : (finished * 100) ~/ total;
+    if (nowPercent != percent) {
+      percent = nowPercent;
+      CrazyGames.reportCompletedPercentage(percent);
+    }
+  });
 }

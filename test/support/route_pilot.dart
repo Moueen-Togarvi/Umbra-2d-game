@@ -5,7 +5,9 @@ import 'package:umbra/chapters/journey_chapter.dart';
 import 'package:umbra/chapters/puzzle_route.dart';
 import 'package:flame_forge2d/flame_forge2d.dart' show BodyType;
 import 'package:umbra/entities/clock_props.dart';
+import 'package:umbra/entities/player.dart';
 import 'package:umbra/game/umbra_game.dart';
+import 'package:umbra/story/night_bat.dart';
 
 final _pilots = Expando<RoutePilot>();
 void driveExtension(UmbraGame game) {
@@ -24,10 +26,55 @@ void driveExtension(UmbraGame game) {
   (_pilots[game] ??= RoutePilot(game)).tick();
 }
 
-/// Uses only ordinary movement, sit and jump input, never moves bodies.
+/// Uses only ordinary movement, sit, jump and fighting input, never moves
+/// bodies.
 class RoutePilot {
   RoutePilot(this.game);
   final UmbraGame game;
+  double attackCooldown = 0;
+
+  /// A vampire waiting on a quiet stretch: a star from range, the sword up
+  /// close. Puzzle hunters are left to the room's own route.
+  void _fightAmbushes(List<PuzzleRoom> rooms, Player p) {
+    attackCooldown -= 1 / 60;
+    if (attackCooldown > 0 || p.isDead) return;
+    // Bats first: they come to him.
+    for (final bat in game.stage!.descendants().whereType<NightBat>()) {
+      if (!bat.alive) continue;
+      final d = bat.position - p.body.position;
+      if (d.x < -.6 || d.x > 7 || d.y.abs() > 3.2) continue;
+      if (bat.mode == NightBatMode.swoop && d.length <= 1.5) {
+        game.intent.requestAttack();
+      } else if (bat.mode == NightBatMode.swoop &&
+          game.kit.stars > 0 &&
+          p.facing * d.x > 0 &&
+          d.y.abs() < .8) {
+        game.intent.requestThrow();
+      } else {
+        continue;
+      }
+      attackCooldown = .4;
+      return;
+    }
+    for (final room in rooms) {
+      final hunter = room.hunter;
+      if (!room.ambush || hunter == null || hunter.burning) continue;
+      final v = hunter.vampire;
+      if (!v.canReceiveCombatHit) continue;
+      final dx = v.x - p.body.position.x;
+      final dy = (v.groundY - 1.1) - p.body.position.y;
+      if (dx < -.3 || dx > 8 || dy.abs() > 1.2) continue;
+      if (dx <= 1.3) {
+        game.intent.requestAttack();
+      } else if (game.kit.stars > 0 && p.facing > 0) {
+        game.intent.requestThrow();
+      } else {
+        continue;
+      }
+      attackCooldown = .45;
+      return;
+    }
+  }
   double cooldown = 0;
   PuzzleRoom? previous;
   bool firstCoverPassed = false, secondCoverPassed = false;
@@ -57,6 +104,7 @@ class RoutePilot {
     wasDead = p.isDead;
     final x = p.body.position.x;
     final room = rooms.where((r) => x < r.end).firstOrNull;
+    _fightAmbushes(rooms, p);
     var axis = 1.0;
     var sit = false;
     cooldown -= 1 / 60;
@@ -94,7 +142,8 @@ class RoutePilot {
             sit = true;
             axis = .5;
           }
-          if (ground && local > 28 && local < 33) jump();
+          // Over the cover and up the sill (at 33.5) in front of it.
+          if (ground && local > 28 && local < 33.5) jump();
         case PuzzleKind.crate:
           if (ground && local > 14 && local < 19.5) jump();
         case PuzzleKind.drain:

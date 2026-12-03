@@ -22,7 +22,7 @@ void main() {
           fit: StackFit.expand,
           children: [
             Image.asset(
-              'assets/images/ui/menu_background_v2.png',
+              'assets/images/ui/menu_background_chase.png',
               fit: BoxFit.cover,
             ),
             PauseScreen(game: UmbraGame(campaign: true)),
@@ -32,7 +32,7 @@ void main() {
     );
     await tester.runAsync(
       () => precacheImage(
-        const AssetImage('assets/images/ui/menu_background_v2.png'),
+        const AssetImage('assets/images/ui/menu_background_chase.png'),
         tester.element(find.byType(PauseScreen)),
       ),
     );

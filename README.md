@@ -56,6 +56,10 @@ Ledges and ropes are caught automatically when the boy reaches them in the air, 
 
 One claw kills him, and one cut or star kills a hunting vampire, which burns to ash. Story chasers only reel back from a blow. A vampire's eyes flare as he winds up to strike: cut first, or dash through.
 
+From Chapter 2 on, about every other quiet room has a vampire waiting near its start, and bats roost over the path: a bat shivers on its perch, eyes flaring, then swoops through head height. One star or a cut kills it.
+
+Each chapter hides five fireflies, some at walking height and some at the top of a jump. Finishing earns a star, four or more fireflies a second, three deaths or fewer a third. The results screen shows time, deaths and fireflies; the best stars show on the chapter cards.
+
 Development builds (`--dart-define=UMBRA_DEBUG=true`) add on-screen DBG, RESET, FALL and SOUND buttons; on a keyboard F1 toggles the physics overlay, R resets to the checkpoint, N knocks the boy down and M toggles sound.
 
 The mother and the vampires are drawn from generated artwork in `assets/images/characters/` (prompts and notes in `assets/design/characters/README.md`); the boy's visual rig is unchanged. The original concept sheets are archived outside the repo (see `assets/design/archive-manifest.json`).

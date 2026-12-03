@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:umbra/chapters/campaign_catalog.dart';
 import 'package:umbra/game/umbra_game.dart';
 import 'package:umbra/story/progress_store.dart';
 import 'package:umbra/ui/title_screen.dart';
@@ -27,12 +28,14 @@ void main() {
       final context = tester.element(find.byType(TitleScreen));
       await Future.wait([
         precacheImage(
-          const AssetImage('assets/images/ui/menu_background_v2.png'),
+          const AssetImage('assets/images/ui/menu_background_chase.png'),
           context,
         ),
         for (final id in ['home', 'old_orchard', 'hunters_road', 'graveyard'])
           precacheImage(
-            AssetImage('assets/images/chapter_cards/$id.webp'),
+            AssetImage(
+              'assets/images/chapter_cards/${CampaignCatalog.artId(id)}.webp',
+            ),
             context,
           ),
       ]);

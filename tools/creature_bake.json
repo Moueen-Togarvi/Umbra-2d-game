@@ -1,0 +1,5 @@
+{
+ "bat_hang": {"source": "bat_hang_c", "max_h": 200, "despeckle": 3},
+ "bat_up": {"source": "bat_up_c", "max_h": 160, "despeckle": 3},
+ "bat_down": {"source": "bat_down_c", "max_h": 120, "despeckle": 3}
+}

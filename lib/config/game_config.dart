@@ -57,7 +57,7 @@ abstract final class GameConfig {
 
   /// How far above the player's centre the camera aims. Positive is *up*.
   /// Looking up shows more sky and canopy and less dead black ground.
-  static const double cameraLookUp = 2.05;
+  static const double cameraLookUp = 2.45;
 
   /// How far ahead of the player, in the direction of travel, the camera
   /// leads at full running speed. Puts the running boy at about 40% of the
@@ -122,7 +122,7 @@ abstract final class GameConfig {
   static const double maximumSlopeRadians = math.pi * 0.30;
 
   /// Crouched, he creeps at this speed, metres a second.
-  static const double crouchSpeedMetersPerSecond = 0.85;
+  static const double crouchSpeedMetersPerSecond = 1.2;
 
   /// Crouched or sitting, the capsule is this much of his full height,
   /// shortened from the top so his feet stay where they are: low enough to

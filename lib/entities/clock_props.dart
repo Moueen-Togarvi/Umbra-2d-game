@@ -5,11 +5,11 @@ import 'package:flame/components.dart' hide World;
 import 'package:flame_forge2d/flame_forge2d.dart';
 
 import '../config/game_config.dart';
-import '../config/palette.dart';
 import '../physics/collision_layers.dart';
 import '../render/culling.dart';
 import '../world/stage.dart';
 import 'player.dart';
+import '../render/trap_ink.dart';
 
 const Color _iron = Color(0xFF050505);
 const Color _sheen = Color(0x1CD8D0C0);
@@ -443,9 +443,8 @@ class StrikingHammer extends Component with OffScreenCulling {
     }
   }
 
-  static final Paint _metal = Paint()
-    ..color = Palette.trapRed
-    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2);
+  static final Paint _metal = TrapInk.body;
+  static final Paint _face = TrapInk.edge(0.07);
 
   @override
   void render(Canvas canvas) {
@@ -467,6 +466,17 @@ class StrikingHammer extends Component with OffScreenCulling {
           const Radius.circular(0.08),
         ),
         _metal,
+      );
+      // Its striking faces, the ends that hit: red.
+      canvas.drawLine(
+        Offset(-0.47, arm - 0.22),
+        Offset(-0.47, arm + 0.22),
+        _face,
+      );
+      canvas.drawLine(
+        Offset(0.47, arm - 0.22),
+        Offset(0.47, arm + 0.22),
+        _face,
       );
       canvas.restore();
     }

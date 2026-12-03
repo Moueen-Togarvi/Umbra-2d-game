@@ -229,6 +229,7 @@ class PuzzleRoom {
     this.x, {
     this.floor = 7,
     this.length = 42,
+    this.lead = 0,
     this.withWatcher = false,
     this.variant = 0,
     this.alternateRoute = false,
@@ -239,6 +240,132 @@ class PuzzleRoom {
   final bool alternateRoute;
   final bool quietFinish;
   final double x, floor, length;
+
+  /// Metres at the start of the room left out: its ground begins at
+  /// [start], over the end of the room before, since nothing of this one
+  /// stands there. Positions inside the room are still measured from [x].
+  final double lead;
+  double get start => x + lead;
+
+  /// Metres of empty run-in left out at the start of each kind of room: up
+  /// to five metres before its first thing (measured across the campaign).
+  /// Kinds left out keep their run-in: chases need room behind him, and a
+  /// watcher, patrol or sleeper is placed by more than its bodies.
+  static const Map<PuzzleKind, double> leadIn = {
+    PuzzleKind.levers: 2,
+    PuzzleKind.drain: 2.5,
+    PuzzleKind.sluice: 2.5,
+    PuzzleKind.floodTrap: 2.5,
+    PuzzleKind.oil: 2.5,
+    PuzzleKind.fireflies: 2.5,
+    PuzzleKind.zipline: 3,
+    PuzzleKind.bog: 3,
+    PuzzleKind.timedDoor: 3,
+    PuzzleKind.crate: 3.5,
+    PuzzleKind.twoCrates: 3.5,
+    PuzzleKind.crusher: 4,
+    PuzzleKind.weight: 4.5,
+    PuzzleKind.coffinHands: 4.5,
+    PuzzleKind.logFloat: 4.5,
+    PuzzleKind.bellGate: 4.5,
+    PuzzleKind.fallingStairs: 5,
+    PuzzleKind.tripwire: 5,
+    PuzzleKind.stalactites: 5.5,
+    PuzzleKind.fireJets: 5.5,
+    PuzzleKind.hammer: 6.5,
+    PuzzleKind.moonWindow: 6.5,
+    PuzzleKind.bridge: 7,
+    PuzzleKind.crawl: 7,
+    PuzzleKind.fallingFloor: 7,
+    PuzzleKind.spikes: 8,
+    PuzzleKind.twoRopes: 8,
+    PuzzleKind.movingPlatform: 8,
+    PuzzleKind.drawbridge: 8.5,
+    PuzzleKind.pendulum: 8.5,
+    PuzzleKind.seesaw: 8.5,
+    PuzzleKind.chandelier: 8.5,
+    PuzzleKind.sinkingRaft: 9,
+    PuzzleKind.raft: 9,
+    PuzzleKind.cageLift: 9.5,
+    PuzzleKind.logBridge: 10,
+    PuzzleKind.bookcase: 10,
+    PuzzleKind.rope: 11,
+    PuzzleKind.burningRope: 11,
+    PuzzleKind.ropeClimb: 11,
+  };
+
+  /// How far into its room each puzzle's bodies, gaps and hills reach, in
+  /// metres (measured across the campaign, the chapter's exit gate left
+  /// out). Kinds left out keep their full room: much of what they are is
+  /// not a body (light, a watcher's sight, a patrol's beat).
+  static const Map<PuzzleKind, double> contentReach = {
+    PuzzleKind.weight: 36,
+    PuzzleKind.rockfall: 36,
+    PuzzleKind.barrelRun: 34,
+    PuzzleKind.pendulum: 33,
+    PuzzleKind.traps: 32.6,
+    PuzzleKind.floodRise: 32,
+    PuzzleKind.fallingStairs: 32,
+    PuzzleKind.twoCrates: 32,
+    PuzzleKind.wolves: 31,
+    PuzzleKind.heavyLight: 31,
+    PuzzleKind.lift: 31,
+    PuzzleKind.cageLift: 30.5,
+    PuzzleKind.ropeClimb: 30.5,
+    PuzzleKind.chase: 30.4,
+    PuzzleKind.crawl: 30,
+    PuzzleKind.plateGate: 30,
+    PuzzleKind.boulder: 29.6,
+    PuzzleKind.sluice: 29.1,
+    PuzzleKind.barrel: 29.1,
+    PuzzleKind.stalactites: 28.2,
+    PuzzleKind.crows: 27.2,
+    PuzzleKind.pullCrate: 27,
+    PuzzleKind.bog: 27,
+    PuzzleKind.zipline: 26.6,
+    PuzzleKind.tripwire: 26.6,
+    PuzzleKind.coffinHands: 26.3,
+    PuzzleKind.floatCrate: 26,
+    PuzzleKind.crusher: 26,
+    PuzzleKind.fireflies: 25.6,
+    PuzzleKind.drain: 24,
+    PuzzleKind.fallingFloor: 24,
+    PuzzleKind.fireJets: 23.8,
+    PuzzleKind.chandelier: 23.3,
+    PuzzleKind.spikes: 22.9,
+    PuzzleKind.boulderChase: 22.6,
+    PuzzleKind.logFloat: 22,
+    PuzzleKind.floodTrap: 22,
+    PuzzleKind.sinkingRaft: 22,
+    PuzzleKind.raft: 22,
+    PuzzleKind.movingPlatform: 22,
+    PuzzleKind.timedDoor: 22.1,
+    PuzzleKind.bellGate: 21.7,
+    PuzzleKind.twoPlates: 21.6,
+    PuzzleKind.levers: 21.1,
+    PuzzleKind.collapse: 20.6,
+    PuzzleKind.fireChase: 20.6,
+    PuzzleKind.bridge: 20,
+    PuzzleKind.drawbridge: 20,
+    PuzzleKind.twoRopes: 19.4,
+    PuzzleKind.rope: 19.2,
+    PuzzleKind.logBridge: 19.2,
+    PuzzleKind.hammer: 19.2,
+    PuzzleKind.bookcase: 19.2,
+    PuzzleKind.burningRope: 19.2,
+    PuzzleKind.seesaw: 19.1,
+    PuzzleKind.leapRope: 18.4,
+    PuzzleKind.crate: 18.2,
+  };
+
+  /// A room of [kind] [full] metres long, cut to stop ten metres after its
+  /// last thing (no shorter than 32 m), so there is no long empty walk to
+  /// the next one.
+  static double trimmed(PuzzleKind kind, double full) {
+    final reach = contentReach[kind];
+    if (reach == null) return full;
+    return math.min(full, math.max(32.0, (reach + 10).ceilToDouble()));
+  }
 
   /// Repeated mechanics keep their rule but change their staging.
   final int variant;
@@ -374,6 +501,10 @@ class PuzzleRoom {
   WaterBody? water;
   Stalker? hunter;
   double? hunterStart;
+
+  /// Whether [hunter] was added as an ambush on a quiet stretch (see
+  /// `Chapter.addAmbushes`) rather than being part of the puzzle.
+  bool ambush = false;
   MoonWindow? window;
   OilLamp? lamp;
   FootPedal? pedal;
@@ -1231,6 +1362,7 @@ class PuzzleRoom {
           floor: floor,
           stops: [for (final a in at) x + a],
           stage: stage,
+          traps: List.of(traps),
         );
         pieces.add(guide);
         resets.add(guide.reset);
@@ -2138,7 +2270,9 @@ class PuzzleRoute extends Component {
     room.hintPulse = math.max(0, room.hintPulse - dt);
     if (boy.isDead || room.solved) return;
     final local = boy.body.position.x - room.x;
-    if (local < 1 || local > room.length - 1) return;
+    if (boy.body.position.x < room.start + 1 || local > room.length - 1) {
+      return;
+    }
 
     room._hintCooldown = math.max(0, room._hintCooldown - dt);
     final attempts = stage.inputAttempts;
@@ -2197,12 +2331,12 @@ class PuzzleRoute extends Component {
   /// Restores only the room occupied by the player and returns a safe start.
   Vector2 resetCurrent(double playerX) {
     final room = rooms.lastWhere(
-      (r) => playerX >= r.x,
+      (r) => playerX >= r.start,
       orElse: () => rooms.first,
     );
     room.restore();
     room.hintPulse = 1.4;
-    return Vector2(room.x + 2, room.floor - GameConfig.playerHeight / 2);
+    return Vector2(room.start + 2, room.floor - GameConfig.playerHeight / 2);
   }
 
   @override
@@ -2384,8 +2518,12 @@ class PuzzleRoute extends Component {
         final hunter = room.chaser!;
         final v = hunter.vampire;
         final double near = (boy.body.position.x - v.x).abs();
+        // Creeping is quiet; anything faster than a creep wakes him.
         final bool loud =
-            !boy.isLow || boy.velocity.x.abs() > 1.2 || !boy.isOnGround;
+            !boy.isLow ||
+            boy.velocity.x.abs() >
+                GameConfig.crouchSpeedMetersPerSecond + .35 ||
+            !boy.isOnGround;
         if (!room.chaseStarted && !boy.isDead && near < 5.5 && loud) {
           // Woken.
           room.chaseStarted = true;
